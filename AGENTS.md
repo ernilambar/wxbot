@@ -1,11 +1,11 @@
 # AGENTS.md
 
 ## Overview
-wxbot is a conversational weather assistant CLI that talks to any OpenAI-compatible backend. Core stack: Node.js ES modules, Bun runtime, OpenAI SDK, Open-Meteo for weather data, ESLint v9 flat config with neostandard for linting.
+wxbot is a conversational weather assistant CLI that talks to any OpenAI-compatible backend. Core stack: Go, the OpenAI Go SDK (`github.com/openai/openai-go/v3`), Open-Meteo for weather data, TOML config (`github.com/BurntSushi/toml`), and golangci-lint for linting.
 
 ## Setup
 ```bash
-bun install --frozen-lockfile
+go mod download
 ```
 
 Required environment variables:
@@ -18,23 +18,25 @@ export WXBOT_AI_MODEL="qwen3"
 ## Commands
 | Task | Command |
 |---|---|
-| Build | `mkdir -p dist && bun build --compile --minify ./src/index.js --outfile dist/wxbot` |
-| Test | `bun test` |
-| Lint | `eslint .` |
-| Format | `eslint --fix .` |
+| Build | `go build -o dist/wxbot ./cmd/wxbot` |
+| Test | `go test ./...` |
+| Test (race) | `go test -race ./...` |
+| Lint | `golangci-lint run` |
+| Format | `gofmt -w .` |
+| Vet | `go vet ./...` |
 | Changelog | `npx @nilambar/flatlog bullet "<Prefix: text>"` |
 | Changelog validate | `npx @nilambar/flatlog validate` |
-| Run | `bun src/index.js` |
+| Run | `go run ./cmd/wxbot` |
 
 ## Conventions
-- **ES modules** — `package.json` has `"type": "module"`, use `.js` imports with explicit extensions.
-- **Bun-native** — scripts and build use `bun`, not `node` or `npm`.
-- **Source layout** — source lives in `src/`, compiled binaries go to `dist/`.
+- **Layout** — `cmd/wxbot/main.go` is the entry point; packages live in `internal/` (`config`, `llm`, `weather`, `assistant`, `render`, `status`, `cli`).
+- **Version** — injected at build time: `-ldflags "-X main.version=0.2.0"`; the default is `dev`.
+- **Platforms** — macOS 15+ on Apple Silicon only; releases are built with GoReleaser (`.goreleaser.yml`).
 - **Changelog** — `CHANGELOG.md` is managed by `@nilambar/flatlog`, never edited by hand: add entries with `npx @nilambar/flatlog bullet "Added: ..."` (prefixes: `Added:`, `Changed:`, `Fixed:`), keep unreleased work under the `X.X.X - YYYY-MM-DD` header, and promote it with `npx @nilambar/flatlog release <version>`.
-- **Linting** — ESLint v9 flat config with `neostandard`; config lives in `eslint.config.mjs`.
+- **Linting** — golangci-lint v2; config lives in `.golangci.yml`.
 
 ## Quality gate
 Run these in order — all must exit 0 before declaring a task complete:
 ```bash
-bun install --frozen-lockfile && bun run lint && bun test && npx @nilambar/flatlog validate
+go mod verify && test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run && go test -race ./... && npx @nilambar/flatlog validate
 ```

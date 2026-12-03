@@ -4,33 +4,33 @@ Thanks for helping improve wxbot.
 
 ## Setup
 
-Requires [Bun](https://bun.sh) ≥ 1.2 (Node.js ≥ 22.13 also works for running, but the scripts use Bun).
+Requires [Go](https://go.dev) ≥ 1.27.
 
 ```sh
 git clone https://github.com/ernilambar/wxbot.git
 cd wxbot
-bun install --frozen-lockfile
+go mod download
 ```
 
 ## Commands
 
-| Task   | Command        |
-| ------ | -------------- |
-| Run    | `bun src/index.js` |
-| Test   | `bun test`     |
-| Lint   | `bun run lint` |
-| Format | `bun run format` |
-| Build  | `bun run build` |
+| Task   | Command                            |
+| ------ | ---------------------------------- |
+| Run    | `go run ./cmd/wxbot`               |
+| Test   | `go test ./...`                    |
+| Lint   | `golangci-lint run`                 |
+| Format | `gofmt -w .`                       |
+| Build  | `go build -o dist/wxbot ./cmd/wxbot` |
 
 ## Quality gate
 
 Run these in order before opening a pull request; all must exit 0:
 
 ```sh
-bun install --frozen-lockfile && bun run lint && bun test
+go mod verify && test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run && go test -race ./...
 ```
 
-CI runs the same lint and test steps on every push and pull request to `main`.
+CI runs formatting, vet, lint and tests on every push and pull request to `main`.
 
 ## Manual testing
 
@@ -41,16 +41,16 @@ ollama pull qwen3
 export WXBOT_AI_BASE_URL="http://localhost:11434/v1"
 export WXBOT_AI_API_KEY="not-needed"
 export WXBOT_AI_MODEL="qwen3"
-bun src/index.js
+go run ./cmd/wxbot
 ```
 
-Check your backend setup at any time with `bun src/index.js status`.
+Check your backend setup at any time with `go run ./cmd/wxbot status`.
 
 ## Code guidelines
 
-- ES modules with explicit `.js` extensions; source lives in `src/`, tests in `test/`.
-- Reuse existing patterns in `src/lib/` rather than adding a second convention.
-- Keep edits surgical: preserve comments, docblocks, and file headers.
+- Standard Go layout: `cmd/wxbot` is the entry point, packages live under `internal/`.
+- Reuse existing patterns rather than adding a second convention.
+- Keep edits surgical: preserve comments and doc comments.
 - Never hardcode secrets; read configuration from environment variables.
 - Add or update tests for behavior you change.
 

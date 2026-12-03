@@ -12,7 +12,9 @@ AI weather assistant in your terminal.
 
 ## Install / Upgrade
 
-**Homebrew (macOS 15+, Apple Silicon)** — recommended:
+wxbot supports macOS 15+ on Apple Silicon only.
+
+**Homebrew** — recommended:
 
 ```bash
 brew tap ernilambar/tap
@@ -22,7 +24,7 @@ brew install ernilambar/tap/wxbot
 
 Upgrade later with `brew upgrade wxbot`.
 
-**Prebuilt binary (macOS 15+, Apple Silicon)** — without Homebrew:
+**Prebuilt binary** — without Homebrew:
 
 ```bash
 curl -fL -o wxbot https://github.com/ernilambar/wxbot/releases/latest/download/wxbot-darwin-arm64
@@ -37,8 +39,6 @@ wxbot --version
 ```bash
 go install github.com/ernilambar/wxbot/cmd/wxbot@latest
 ```
-
-wxbot supports macOS 15+ on Apple Silicon only.
 
 ## Configure
 
@@ -97,7 +97,7 @@ ollama pull qwen3
 export WXBOT_AI_BASE_URL="http://localhost:11434/v1"
 export WXBOT_AI_API_KEY="not-needed"
 export WXBOT_AI_MODEL="qwen3"
-bun src/index.js
+go run ./cmd/wxbot
 ```
 
 ## Contributing
