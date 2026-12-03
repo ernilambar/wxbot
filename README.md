@@ -60,11 +60,15 @@ wxbot "weather in Tokyo?"
 wxbot "forecast for Tokyo 5 days"
 wxbot "weather in Tokyo?" --units imperial
 wxbot "should I bring an umbrella?"
-```
+wxbot status                                  # check backend config and connectivity
 
 In the REPL, `/clear` resets the conversation, `/units` toggles metric/imperial,
 and `quit`/`exit` leaves. Add a region or country after a comma to pick among
 same-named places: `weather in Paris, Texas`.
+
+`wxbot status` prints the configured base URL, model and masked API key, then
+probes the backend (server reachable, model available, generation works) and
+exits non-zero if any check fails.
 
 ## Manual testing
 

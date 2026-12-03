@@ -29,8 +29,11 @@ function missingEnv () {
   return required.filter((v) => !process.env[v])
 }
 
-function isLocalBackend () {
-  const baseUrl = process.env.WXBOT_AI_BASE_URL
+/**
+ * Local OpenAI-compatible servers (Ollama, LM Studio, vLLM) ignore auth,
+ * so the API key is optional when the backend runs on this machine.
+ */
+export function isLocalBackend (baseUrl = process.env.WXBOT_AI_BASE_URL) {
   if (!baseUrl) return false
   let host
   try {

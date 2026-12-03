@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Added: `wxbot status` reports the configured backend, model and masked API key, then probes server reachability, model availability and generation
+
 ## 0.2.0 - 2026-12-03
 - Changed: An AI backend is now required, so every answer goes through the model
 - Changed: Weather data is always shown as a card and the model adds advice only

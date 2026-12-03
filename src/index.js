@@ -15,6 +15,7 @@ import yargs from 'yargs'
 import pkg from '../package.json'
 import { validateEnv } from './lib/client.js'
 import { WeatherAssistant } from './lib/assistant.js'
+import { runStatus } from './lib/status.js'
 import {
   renderCurrent,
   renderForecast,
@@ -36,7 +37,7 @@ const CLI_HELP = [
   `${chalk.bold('wxbot')} ${chalk.dim(pkg.version || '')} — AI weather assistant in your terminal`,
   '',
   chalk.bold('Usage:'),
-  `  ${chalk.cyan('wxbot')}                          interactive REPL`,
+  `  ${chalk.cyan('wxbot')} status                   check backend configuration and connectivity`,
   `  ${chalk.cyan('wxbot')} "${chalk.yellow('<prompt>')}" [${chalk.yellow('-u <units>')}]  one-shot mode, prints one answer and exits`,
   '',
   chalk.bold('Options:'),
@@ -48,6 +49,7 @@ const CLI_HELP = [
   `  ${chalk.cyan('wxbot')} "weather in Tokyo?"`,
   `  ${chalk.cyan('wxbot')} "forecast for Tokyo 5 days"`,
   `  ${chalk.cyan('wxbot')} "Will I need an umbrella this week?" ${chalk.yellow('--units imperial')}`,
+  `  ${chalk.cyan('wxbot')} status`,
   '',
   chalk.bold('Environment:'),
   `  ${chalk.cyan('WXBOT_AI_BASE_URL')}  OpenAI-compatible API endpoint`,
@@ -301,6 +303,12 @@ export async function main () {
   // -h / --help prints usage and exits without needing env vars.
   if (args.includes('-h') || args.includes('--help')) {
     console.log(CLI_HELP)
+    return
+  }
+
+  // `wxbot status` reports configuration and backend health, then exits.
+  if (args[0] === 'status') {
+    process.exitCode = await runStatus()
     return
   }
 
