@@ -10,7 +10,7 @@ describe('one-shot argument parsing', () => {
       /Prompt must be supplied as a single quoted string/
     )
     assert.deepEqual(parseArgs(['weather in Tokyo']), {
-      units: 'metric',
+      units: undefined,
       prompt: 'weather in Tokyo'
     })
     assert.deepEqual(parseArgs(['weather in Tokyo', '-u', 'imperial']), {
@@ -22,7 +22,7 @@ describe('one-shot argument parsing', () => {
   test('parses -u / --units as the unit selector', () => {
     assert.equal(parseArgs(['weather in Tokyo', '-u', 'imperial']).units, 'imperial')
     assert.equal(parseArgs(['weather in Tokyo', '--units', 'imperial']).units, 'imperial')
-    assert.equal(parseArgs(['weather in Tokyo']).units, 'metric')
+    assert.equal(parseArgs(['weather in Tokyo']).units, undefined)
   })
 
   test('rejects invalid units choices', () => {

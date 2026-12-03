@@ -61,6 +61,19 @@ describe('renderStatus', () => {
     assert.match(out, /API key\s+set \(gsk…PTAH\)/)
   })
 
+  test('tags each value with where it came from', () => {
+    const out = renderStatus({
+      env: ENV,
+      configFile: '/tmp/wxbot/config.toml (found)',
+      sources: { WXBOT_AI_BASE_URL: 'env', WXBOT_AI_MODEL: 'file' }
+    })
+    assert.match(out, /Config\s+\/tmp\/wxbot\/config\.toml \(found\)/)
+    assert.match(out, /Base URL\s+https:\/\/api\.groq\.com\/openai\/v1 \(env\)/)
+    assert.match(out, /Model\s+openai\/gpt-oss-120b \(file\)/)
+    assert.match(out, /API key\s+set \(gsk…PTAH\)/)
+    assert.doesNotMatch(out, /set \(gsk…PTAH\) \(/)
+  })
+
   test('marks check results and timings', () => {
     const out = renderStatus({
       env: ENV,
@@ -131,43 +144,34 @@ describe('probeBackend', () => {
 
 describe('runStatus', () => {
   test('missing configuration exits 1 without probing', async () => {
-    const saved = { ...process.env }
-    for (const k of Object.keys(ENV)) delete process.env[k]
     const lines = []
-    try {
-      const code = await runStatus({
-        makeClient: () => assert.fail('client must not be created'),
-        log: (line) => lines.push(line)
-      })
-      assert.equal(code, 1)
-      assert.match(lines.join('\n'), /Missing configuration: set .*WXBOT_AI_BASE_URL/)
-    } finally {
-      for (const [k, v] of Object.entries(saved)) process.env[k] = v
-    }
+    const code = await runStatus({
+      makeClient: () => assert.fail('client must not be created'),
+      log: (line) => lines.push(line),
+      settings: { env: {}, configFile: '/tmp/wxbot/config.toml', configLoaded: false, units: 'metric' }
+    })
+    assert.equal(code, 1)
+    assert.match(lines.join('\n'), /Missing configuration: set .*WXBOT_AI_BASE_URL/)
+    assert.match(lines.join('\n'), /Config\s+\/tmp\/wxbot\/config\.toml \(not found\)/)
   })
 
   test('healthy backend exits 0, failing check exits 1', async () => {
-    const saved = { ...process.env }
-    Object.assign(process.env, ENV)
-    try {
-      const lines = []
-      const code = await runStatus({
-        makeClient: () => fakeClient({ models: [ENV.WXBOT_AI_MODEL] }),
-        log: (line) => lines.push(line)
-      })
-      assert.equal(code, 0)
-      assert.match(lines.join('\n'), /✓ Generation works/)
+    const settings = { env: ENV, configFile: '/tmp/wxbot/config.toml', configLoaded: true, units: 'metric' }
+    const lines = []
+    const code = await runStatus({
+      makeClient: () => fakeClient({ models: [ENV.WXBOT_AI_MODEL] }),
+      log: (line) => lines.push(line),
+      settings
+    })
+    assert.equal(code, 0)
+    assert.match(lines.join('\n'), /✓ Generation works/)
+    assert.match(lines.join('\n'), /Config\s+\/tmp\/wxbot\/config\.toml/)
 
-      const failing = await runStatus({
-        makeClient: () => fakeClient({ listError: 'down' }),
-        log: () => {}
-      })
-      assert.equal(failing, 1)
-    } finally {
-      for (const k of Object.keys(ENV)) {
-        if (saved[k] === undefined) delete process.env[k]
-        else process.env[k] = saved[k]
-      }
-    }
+    const failing = await runStatus({
+      makeClient: () => fakeClient({ listError: 'down' }),
+      log: () => {},
+      settings
+    })
+    assert.equal(failing, 1)
   })
 })

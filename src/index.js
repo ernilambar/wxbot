@@ -14,6 +14,7 @@ import yargs from 'yargs'
 
 import pkg from '../package.json'
 import { validateEnv } from './lib/client.js'
+import { resolveSettings } from './lib/config.js'
 import { WeatherAssistant } from './lib/assistant.js'
 import { runStatus } from './lib/status.js'
 import {
@@ -51,10 +52,17 @@ const CLI_HELP = [
   `  ${chalk.cyan('wxbot')} "Will I need an umbrella this week?" ${chalk.yellow('--units imperial')}`,
   `  ${chalk.cyan('wxbot')} status`,
   '',
+  chalk.bold('Configuration:'),
+  `  ${chalk.cyan('~/.config/wxbot/config.toml')}  TOML config (${chalk.cyan('$WXBOT_CONFIG')} / ${chalk.cyan('$XDG_CONFIG_HOME')} override the path)`,
+  '',
   chalk.bold('Environment:'),
   `  ${chalk.cyan('WXBOT_AI_BASE_URL')}  OpenAI-compatible API endpoint`,
   `  ${chalk.cyan('WXBOT_AI_API_KEY')}   API key (optional for local backends)`,
-  `  ${chalk.cyan('WXBOT_AI_MODEL')}     Model name to use`
+  `  ${chalk.cyan('WXBOT_AI_MODEL')}     Model name to use`,
+  `  ${chalk.cyan('WXBOT_TIMEOUT_MS')}   Request timeout in milliseconds`,
+  `  ${chalk.cyan('WXBOT_MAX_RETRIES')}  Retries for failed requests`,
+  '',
+  chalk.dim('  Environment variables override the config file.')
 ].join('\n')
 
 // Chat labels: distinct colors so turns are easy to scan.
@@ -68,7 +76,6 @@ export function parseArgs (argv) {
       alias: 'u',
       type: 'string',
       choices: ['imperial', 'metric'],
-      default: 'metric',
       describe: 'set units: imperial or metric'
     })
     .exitProcess(false)
@@ -85,7 +92,7 @@ export function parseArgs (argv) {
   }
 
   return {
-    units: parsed.units,
+    units: parsed.units ?? undefined,
     prompt: positional[0] ?? ''
   }
 }
@@ -154,8 +161,8 @@ function createPrintQueue (getSpinner) {
   }
 }
 
-async function oneShot (prompt, units) {
-  const assistant = new WeatherAssistant({ units })
+async function oneShot (prompt, units, env) {
+  const assistant = new WeatherAssistant({ units, env })
 
   let spinner = null
   const printQueue = createPrintQueue(() => spinner)
@@ -306,9 +313,18 @@ export async function main () {
     return
   }
 
+  let settings
+  try {
+    settings = resolveSettings()
+  } catch (err) {
+    console.error(`Error: ${err.message}`)
+    process.exitCode = 1
+    return
+  }
+
   // `wxbot status` reports configuration and backend health, then exits.
   if (args[0] === 'status') {
-    process.exitCode = await runStatus()
+    process.exitCode = await runStatus({ settings })
     return
   }
 
@@ -322,9 +338,11 @@ export async function main () {
   }
 
   const hasPrompt = parsed.prompt.length > 0
+  // CLI flag > config file ([units].default) > metric.
+  const units = parsed.units ?? settings.units
 
   try {
-    validateEnv()
+    validateEnv(settings.env)
   } catch (err) {
     console.error(`Error: ${err.message}`)
     process.exitCode = 1
@@ -332,11 +350,11 @@ export async function main () {
   }
 
   if (hasPrompt) {
-    await oneShot(parsed.prompt, parsed.units)
+    await oneShot(parsed.prompt, units, settings.env)
     return
   }
 
-  const assistant = new WeatherAssistant({ units: parsed.units })
+  const assistant = new WeatherAssistant({ units, env: settings.env })
   const ready = 'Weather assistant ready. Try "weather in Tokyo?" or "will I need an umbrella this weekend?" — /help for commands, quit to exit.'
   console.log(`${ready}\n`)
 

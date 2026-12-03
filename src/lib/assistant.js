@@ -49,10 +49,11 @@ async function * createStream (client, body) {
 }
 
 export class WeatherAssistant {
-  constructor ({ client, model, units = 'metric', onDelta, onToolResult } = {}) {
+  constructor ({ client, model, units = 'metric', env = process.env, onDelta, onToolResult } = {}) {
     // The client is built lazily on first use; tests inject one instead.
     this._client = client ?? null
-    this.model = model ?? process.env.WXBOT_AI_MODEL
+    this._env = env
+    this.model = model ?? env.WXBOT_AI_MODEL
     this.units = units
     this.onDelta = onDelta
     this.onToolResult = onToolResult
@@ -60,7 +61,7 @@ export class WeatherAssistant {
   }
 
   get client () {
-    if (!this._client) this._client = createClient()
+    if (!this._client) this._client = createClient(this._env)
     return this._client
   }
 

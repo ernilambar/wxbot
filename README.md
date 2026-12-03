@@ -43,14 +43,30 @@ sudo mv wxbot /usr/local/bin/
 
 ## Configure
 
-An AI backend is required. Set all three variables (the API key is optional for a
-local backend):
+An AI backend is required. Put the settings in `~/.config/wxbot/config.toml`
+(`$WXBOT_CONFIG` or `$XDG_CONFIG_HOME` change the location):
+
+```toml
+[ai]
+base_url = "http://localhost:11434/v1"
+api_key  = "your-api-key"   # optional for local backends
+model    = "qwen3"
+# timeout_ms  = 30000
+# max_retries = 2
+
+[units]
+default = "metric"          # or "imperial"
+```
+
+Environment variables override the file, and CLI flags override both:
 
 ```sh
 export WXBOT_AI_BASE_URL="http://localhost:11434/v1"
 export WXBOT_AI_API_KEY="your-api-key"   # optional for local backends
 export WXBOT_AI_MODEL="qwen3"
 ```
+
+A missing file is fine; a malformed one is an error naming the file.
 
 ## Usage
 

@@ -1,4 +1,5 @@
 import chalk from 'chalk'
+import { resolveSettings } from './config.js'
 import { createClient, isLocalBackend } from './client.js'
 
 const CONFIG_LABEL_WIDTH = 11
@@ -75,12 +76,19 @@ export function apiKeyLabel (env = process.env) {
   return 'not set'
 }
 
-export function renderStatus ({ env = process.env, checks = null } = {}) {
+/** Origin of a value, e.g. `(env)` or `(file)`, dim so the value stays readable. */
+function sourceTag (source) {
+  return source ? ` ${chalk.dim(`(${source})`)}` : ''
+}
+
+export function renderStatus ({ env = process.env, configFile = null, sources = {}, checks = null } = {}) {
+  const tag = (name) => sourceTag(sources[name])
   const lines = [
-    configLine('Base URL', env.WXBOT_AI_BASE_URL || chalk.dim('not set')),
-    configLine('Model', env.WXBOT_AI_MODEL || chalk.dim('not set')),
-    configLine('API key', apiKeyLabel(env))
-  ]
+    configFile && configLine('Config', configFile),
+    configLine('Base URL', (env.WXBOT_AI_BASE_URL || chalk.dim('not set')) + tag('WXBOT_AI_BASE_URL')),
+    configLine('Model', (env.WXBOT_AI_MODEL || chalk.dim('not set')) + tag('WXBOT_AI_MODEL')),
+    configLine('API key', apiKeyLabel(env) + tag('WXBOT_AI_API_KEY'))
+  ].filter(Boolean)
 
   if (checks) {
     lines.push(
@@ -98,8 +106,9 @@ export function renderStatus ({ env = process.env, checks = null } = {}) {
  * `wxbot status`: print configuration, probe the backend, and return an exit code.
  * `makeClient` is injectable so the probe can be tested without a live server.
  */
-export async function runStatus ({ makeClient = createClient, log = console.log } = {}) {
-  const env = process.env
+export async function runStatus ({ makeClient, log = console.log, settings = resolveSettings() } = {}) {
+  const { env, configFile, configLoaded, sources = {} } = settings
+  const make = makeClient ?? (() => createClient(env))
   const needsKey = !isLocalBackend(env.WXBOT_AI_BASE_URL)
   const missing = [
     !env.WXBOT_AI_BASE_URL && 'WXBOT_AI_BASE_URL',
@@ -107,14 +116,16 @@ export async function runStatus ({ makeClient = createClient, log = console.log 
     needsKey && !env.WXBOT_AI_API_KEY && 'WXBOT_AI_API_KEY'
   ].filter(Boolean)
 
+  const config = `${configFile} ${chalk.dim(configLoaded ? '(found)' : '(not found)')}`
+
   if (missing.length > 0) {
-    log(renderStatus({ env }))
+    log(renderStatus({ env, configFile: config, sources }))
     log('')
     log(chalk.yellow(`Missing configuration: set ${missing.join(', ')}.`))
     return 1
   }
 
-  const checks = await probeBackend(makeClient(), env.WXBOT_AI_MODEL)
-  log(renderStatus({ env, checks }))
+  const checks = await probeBackend(make(), env.WXBOT_AI_MODEL)
+  log(renderStatus({ env, configFile: config, sources, checks }))
   return Object.values(checks).some((check) => !check.ok) ? 1 : 0
 }
