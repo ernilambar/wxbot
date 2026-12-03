@@ -21,7 +21,6 @@ Thumbs.db
 *.local.*
 
 # Ignored extensions
-*.bun-build
 *.bak
 *.cache
 *.diff
@@ -41,5 +40,4 @@ Thumbs.db
 /build/
 /deploy/
 /dist/
-/node_modules/
 /vendor/

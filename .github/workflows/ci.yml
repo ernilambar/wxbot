@@ -5,21 +5,26 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/ci.yml'
-      - '**.js'
-      - 'package.json'
-      - 'bun.lock'
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.golangci.yml'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/ci.yml'
-      - '**.js'
-      - 'package.json'
-      - 'bun.lock'
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.golangci.yml'
     types: [opened, reopened, synchronize]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -29,14 +34,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
 
-      - name: Run lint
-        run: bun run lint
+      - name: Vet
+        run: go vet ./...
 
-      - name: Run tests
-        run: bun test
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Cross-compile for the release target
+        run: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/wxbot
