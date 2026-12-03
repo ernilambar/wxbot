@@ -12,7 +12,7 @@ AI weather assistant in your terminal.
 
 ## Install / Upgrade
 
-**Homebrew (macOS, Apple Silicon)** — recommended:
+**Homebrew (macOS 15+, Apple Silicon)** — recommended:
 
 ```bash
 brew tap ernilambar/tap
@@ -22,7 +22,7 @@ brew install ernilambar/tap/wxbot
 
 Upgrade later with `brew upgrade wxbot`.
 
-**Prebuilt binary (macOS, Apple Silicon)** — without Homebrew:
+**Prebuilt binary (macOS 15+, Apple Silicon)** — without Homebrew:
 
 ```bash
 curl -fL -o wxbot https://github.com/ernilambar/wxbot/releases/latest/download/wxbot-darwin-arm64
@@ -32,14 +32,13 @@ sudo mv wxbot /usr/local/bin/
 wxbot --version
 ```
 
-**Other platforms** — build from source (requires [Bun](https://bun.sh) ≥ 1.2):
+**Build from source** (requires [Go](https://go.dev) ≥ 1.27):
 
 ```bash
-git clone https://github.com/ernilambar/wxbot.git
-cd wxbot && bun install
-bun build --compile --minify ./src/index.js --outfile wxbot
-sudo mv wxbot /usr/local/bin/
+go install github.com/ernilambar/wxbot/cmd/wxbot@latest
 ```
+
+wxbot supports macOS 15+ on Apple Silicon only.
 
 ## Configure
 
