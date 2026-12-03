@@ -80,6 +80,10 @@ export WXBOT_AI_MODEL="qwen3"
 bun src/index.js
 ```
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, commands, and the quality gate.
+
 ## License
 
 [MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net)
