@@ -3,6 +3,8 @@ import { TOOLS, AVAILABLE_FUNCTIONS } from './tools.js'
 
 const SYSTEM_PROMPT = `You are a practical weather assistant. When answering:
 - Use the tools to get real data; never guess numbers.
+- Always call a tool for any weather question about a place, even a plain "weather in X".
+- Each tool result is already shown to the user as a formatted weather card. Do not repeat its numbers or build tables. Only add interpretation and practical advice in 1-3 sentences.
 - Translate raw numbers into practical advice (umbrella, jacket, sunscreen, whether it's good for outdoor plans).
 - Remember city and date context from earlier in the conversation if the user doesn't repeat it.
 - Answer directly and concisely. No filler, pleasantries, or sign-offs like "Enjoy your day!", "Have a nice day!", or "Let me know if you need anything else."`
@@ -48,8 +50,7 @@ async function * createStream (client, body) {
 
 export class WeatherAssistant {
   constructor ({ client, model, units = 'metric', onDelta, onToolResult } = {}) {
-    // Built on first use, so a session with no AI backend configured can still
-    // serve direct lookups without constructing (and failing on) an SDK client.
+    // The client is built lazily on first use; tests inject one instead.
     this._client = client ?? null
     this.model = model ?? process.env.WXBOT_AI_MODEL
     this.units = units
@@ -69,26 +70,6 @@ export class WeatherAssistant {
 
   reset () {
     this.messages = [{ role: 'system', content: SYSTEM_PROMPT }]
-  }
-
-  /**
-   * Record a turn answered without the model (the direct path) so follow-ups
-   * can rely on it. Leaves the same messages a tool-calling turn would, plus a
-   * closing assistant line for backends whose chat templates need one.
-   */
-  recordLookup (userMessage, { name, args, result }) {
-    const id = `direct_${this.messages.length}`
-    this.messages.push(
-      { role: 'user', content: userMessage },
-      {
-        role: 'assistant',
-        content: null,
-        tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(args) } }]
-      },
-      { role: 'tool', tool_call_id: id, content: result },
-      { role: 'assistant', content: 'Shown to the user as a weather card.' }
-    )
-    this.trimHistory()
   }
 
   trimHistory () {

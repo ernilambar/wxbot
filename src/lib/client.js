@@ -29,12 +29,6 @@ function missingEnv () {
   return required.filter((v) => !process.env[v])
 }
 
-/** True when every env var the model needs is present. */
-export function hasEnv () {
-  return missingEnv().length === 0
-}
-
-/** True only for an AI backend that needs no credentials. */
 function isLocalBackend () {
   const baseUrl = process.env.WXBOT_AI_BASE_URL
   if (!baseUrl) return false
@@ -55,8 +49,7 @@ export function validateEnv () {
         'Set them in your shell profile, e.g.:\n' +
         '  export WXBOT_AI_BASE_URL="http://localhost:11434/v1"\n' +
         '  export WXBOT_AI_API_KEY="your-api-key"\n' +
-        '  export WXBOT_AI_MODEL="qwen3"\n' +
-        'Tip: lookups like "weather in Tokyo" and /now, /forecast work without any AI backend.'
+        '  export WXBOT_AI_MODEL="qwen3"'
     )
   }
 }
