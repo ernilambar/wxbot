@@ -142,3 +142,14 @@ func TestInvalidUnitsDefaultRejected(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestUnitsFlagOverridesInvalidDefault(t *testing.T) {
+	bad := writeTemp(t, "units.toml", "[units]\ndefault = \"fahrenheit\"\n")
+	s, err := Resolve(map[string]string{}, bad, Imperial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Units != Imperial || s.UnitsSource != SourceFlag {
+		t.Errorf("units = %q (%s)", s.Units, s.UnitsSource)
+	}
+}

@@ -294,12 +294,3 @@ func TestNormalizeDays(t *testing.T) {
 		}
 	}
 }
-
-func TestNormalizeUnits(t *testing.T) {
-	if NormalizeUnits("celsius", Metric) != Metric {
-		t.Error("invalid units should fall back")
-	}
-	if NormalizeUnits(Imperial, Metric) != Imperial {
-		t.Error("valid units should pass through")
-	}
-}

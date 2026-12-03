@@ -259,6 +259,47 @@ func TestArrayArgsRejected(t *testing.T) {
 	}
 }
 
+func TestFailedTurnLeavesHistoryClean(t *testing.T) {
+	llm := newFakeLLM(t,
+		seq(toolCall("bad", "unknownTool", "{}", 0)),
+		texts("ok"),
+	)
+	a := testAssistant(llm, weatherServer(t), "metric")
+	if _, err := a.AskStream(context.Background(), "weather?", Events{}); err == nil {
+		t.Fatal("expected an error")
+	}
+	if len(a.Messages) != 1 {
+		t.Fatalf("failed turn left %d messages, want only the system prompt", len(a.Messages))
+	}
+	reply, err := a.AskStream(context.Background(), "hello", Events{})
+	if err != nil || reply != "ok" {
+		t.Fatalf("next turn: reply = %q, err = %v", reply, err)
+	}
+	if len(a.Messages) != 3 || a.Messages[1].OfUser == nil || a.Messages[2].OfAssistant == nil {
+		t.Errorf("messages = %+v", a.Messages)
+	}
+}
+
+func TestModelUnitsIgnored(t *testing.T) {
+	llm := newFakeLLM(t,
+		seq(toolCall("c1", "getCurrentWeather", `{"city":"Tokyo","units":"metric"}`, 0)),
+		texts("ok"),
+	)
+	a := testAssistant(llm, weatherServer(t), "imperial")
+	var units string
+	collect := func(_ string, result weather.Result) {
+		if cur, ok := result.(*weather.Current); ok {
+			units = cur.Units
+		}
+	}
+	if _, err := a.AskStream(context.Background(), "weather?", Events{OnToolResult: collect}); err != nil {
+		t.Fatal(err)
+	}
+	if units != "imperial" {
+		t.Errorf("units = %q, want the session's imperial", units)
+	}
+}
+
 func TestSetUnitsAffectsToolCalls(t *testing.T) {
 	llm := newFakeLLM(t,
 		seq(toolCall("c1", "getCurrentWeather", `{"city":"Tokyo"}`, 0)),

@@ -37,13 +37,13 @@ func run(ctx context.Context, argv []string, in io.Reader, out, errOut io.Writer
 	}
 
 	env := config.Environment()
-	settings, err := config.Resolve(env, "", "")
-	if err != nil {
-		_, _ = fmt.Fprintf(errOut, "Error: %s\n", err)
-		return 1
-	}
 
 	if len(argv) > 0 && argv[0] == "status" {
+		settings, err := config.Resolve(env, "", "")
+		if err != nil {
+			_, _ = fmt.Fprintf(errOut, "Error: %s\n", err)
+			return 1
+		}
 		return status.Run(ctx, settings, out, nil)
 	}
 
@@ -53,10 +53,14 @@ func run(ctx context.Context, argv []string, in io.Reader, out, errOut io.Writer
 		return 1
 	}
 
-	units := args.Units
-	if units == "" {
-		units = settings.Units
+	// The --units flag goes to Resolve so it overrides (and skips validating)
+	// the config file's [units] default.
+	settings, err := config.Resolve(env, "", args.Units)
+	if err != nil {
+		_, _ = fmt.Fprintf(errOut, "Error: %s\n", err)
+		return 1
 	}
+	units := settings.Units
 
 	if err := llm.Validate(settings.Values); err != nil {
 		_, _ = fmt.Fprintf(errOut, "Error: %s\n", err)
@@ -73,19 +77,13 @@ func run(ctx context.Context, argv []string, in io.Reader, out, errOut io.Writer
 	opts.Spinner = true
 
 	if args.Print {
-		stdin := ""
-		if !inTTY {
+		// stdin is read only when no prompt is given: an inherited stdin that
+		// never closes (scripts, cron, ssh) would otherwise hang.
+		prompt := args.Prompt
+		if prompt == "" && !inTTY {
 			data, _ := io.ReadAll(in)
-			stdin = strings.TrimSpace(string(data))
+			prompt = strings.TrimSpace(string(data))
 		}
-		parts := []string{}
-		if args.Prompt != "" {
-			parts = append(parts, args.Prompt)
-		}
-		if stdin != "" {
-			parts = append(parts, stdin)
-		}
-		prompt := strings.Join(parts, "\n\n")
 		if prompt == "" {
 			_, _ = fmt.Fprintln(errOut, "Error: No prompt provided.")
 			return 1
@@ -109,17 +107,6 @@ func run(ctx context.Context, argv []string, in io.Reader, out, errOut io.Writer
 
 // isTerminal reports whether v is a terminal (false for pipes and files).
 func isTerminal(v any) bool {
-	var f *os.File
-	switch t := v.(type) {
-	case *os.File:
-		f = t
-	case io.Reader:
-		if file, ok := t.(*os.File); ok {
-			f = file
-		}
-	}
-	if f == nil {
-		return false
-	}
-	return term.IsTerminal(int(f.Fd()))
+	f, ok := v.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
 }

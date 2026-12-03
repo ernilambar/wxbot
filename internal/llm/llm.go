@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
-	"time"
 
 	"github.com/ernilambar/wxbot/internal/config"
 )
@@ -59,9 +59,13 @@ func TimeoutMS(values map[string]string) int {
 	return PositiveInt(values[config.EnvTimeoutMS], DefaultTimeoutMS)
 }
 
-// MaxRetries returns the effective retry count.
+// MaxRetries returns the effective retry count. Zero disables retries.
 func MaxRetries(values map[string]string) int {
-	return PositiveInt(values[config.EnvMaxRetries], DefaultMaxRetries)
+	n, err := strconv.Atoi(values[config.EnvMaxRetries])
+	if err != nil || n < 0 {
+		return DefaultMaxRetries
+	}
+	return n
 }
 
 // New builds the client. Base URL and key are always set explicitly so the

@@ -23,7 +23,7 @@ const (
 // RequestTimeout bounds a single Open-Meteo request.
 const RequestTimeout = 10 * time.Second
 
-// Units values accepted from the model.
+// Units values.
 const (
 	Metric   = "metric"
 	Imperial = "imperial"
@@ -272,15 +272,6 @@ func (c *Client) Geocode(ctx context.Context, city string) (*Coords, error) {
 		label = city
 	}
 	return &Coords{Lat: lat, Lon: lon, TZ: tz, City: label}, nil
-}
-
-// NormalizeUnits validates a model-supplied units value, falling back when it
-// is not one of the enum values.
-func NormalizeUnits(units, fallback string) string {
-	if units == Metric || units == Imperial {
-		return units
-	}
-	return fallback
 }
 
 // NormalizeDays clamps days to 1-7, defaulting to 3 when absent. Int-like

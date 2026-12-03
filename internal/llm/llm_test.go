@@ -69,3 +69,9 @@ func TestPositiveIntFallback(t *testing.T) {
 		t.Errorf("valid values not honored: %d/%d", TimeoutMS(values), MaxRetries(values))
 	}
 }
+
+func TestZeroRetriesDisablesRetries(t *testing.T) {
+	if got := MaxRetries(map[string]string{config.EnvMaxRetries: "0"}); got != 0 {
+		t.Errorf("retries = %d, want 0", got)
+	}
+}

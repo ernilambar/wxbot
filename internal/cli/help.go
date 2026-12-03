@@ -41,7 +41,7 @@ func Usage(version string) string {
 		bold.Sprint("Options:"),
 		fmt.Sprintf("  %s             show this help", cyan.Sprint("-h, --help")),
 		fmt.Sprintf("  %s          show version", cyan.Sprint("-v, --version")),
-		fmt.Sprintf("  %s    set units: %s or %s (default: metric)", cyan.Sprint("-u, --units <units>"), yellow.Sprint("imperial"), yellow.Sprint("metric")),
+		fmt.Sprintf("  %s    set units: %s or %s (default: config, else metric)", cyan.Sprint("-u, --units <units>"), yellow.Sprint("imperial"), yellow.Sprint("metric")),
 		fmt.Sprintf("  %s            non-interactive mode, process prompt and exit", cyan.Sprint("-p, --print")),
 		"",
 		bold.Sprint("Examples:"),

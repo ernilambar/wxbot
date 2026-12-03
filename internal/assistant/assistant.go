@@ -5,7 +5,6 @@ package assistant
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -152,7 +151,9 @@ func (a *Assistant) runToolCall(ctx context.Context, call *pendingCall, ev Event
 	}
 
 	city, _ := args["city"].(string)
-	units := weather.NormalizeUnits(stringArg(args["units"]), a.Units)
+	// Units always come from the session (flag, config or /units), never
+	// from the model.
+	units := a.Units
 	client := a.weatherClient()
 
 	var result weather.Result
@@ -181,11 +182,6 @@ func (a *Assistant) runToolCall(ctx context.Context, call *pendingCall, ev Event
 		ev.OnToolResult(name, result)
 	}
 	return nil
-}
-
-func stringArg(v any) string {
-	s, _ := v.(string)
-	return s
 }
 
 // stream runs one streamed completion, calling onDelta for text and
@@ -225,8 +221,16 @@ func (a *Assistant) stream(ctx context.Context, withTools bool, onDelta func(str
 }
 
 // AskStream sends one user message and streams the reply. Tool calls run in
-// between, followed by a tool-less completion for the final answer.
-func (a *Assistant) AskStream(ctx context.Context, message string, ev Events) (string, error) {
+// between, followed by a tool-less completion for the final answer. A failed
+// turn is dropped from the history, so a half-finished tool exchange never
+// poisons later turns.
+func (a *Assistant) AskStream(ctx context.Context, message string, ev Events) (_ string, err error) {
+	before := len(a.Messages)
+	defer func() {
+		if err != nil {
+			a.Messages = a.Messages[:before]
+		}
+	}()
 	a.Messages = append(a.Messages, openai.UserMessage(message))
 
 	full, calls, err := a.stream(ctx, true, ev.OnDelta)
@@ -274,6 +278,3 @@ func (a *Assistant) AskStream(ctx context.Context, message string, ev Events) (s
 	a.TrimHistory()
 	return final, nil
 }
-
-// ErrNoReply is returned when the model produces nothing useful.
-var ErrNoReply = errors.New("the model returned no reply")

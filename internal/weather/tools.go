@@ -25,11 +25,6 @@ func Tools() []openai.ChatCompletionToolUnionParam {
 							"type":        "string",
 							"description": `City name, optionally with region or country, e.g. "Paris, Texas"`,
 						},
-						"units": map[string]any{
-							"type":        "string",
-							"enum":        []string{Metric, Imperial},
-							"description": "Temperature/wind/precipitation units. Omit to use default.",
-						},
 					},
 					"required": []string{"city"},
 				},
@@ -49,11 +44,6 @@ func Tools() []openai.ChatCompletionToolUnionParam {
 						"days": map[string]any{
 							"type":        "integer",
 							"description": "Number of days to forecast, 1-7",
-						},
-						"units": map[string]any{
-							"type":        "string",
-							"enum":        []string{Metric, Imperial},
-							"description": "Temperature/wind/precipitation units. Omit to use default.",
 						},
 					},
 					"required": []string{"city"},

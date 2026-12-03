@@ -2,18 +2,10 @@
 
 ## 0.2.0 - 2026-12-03
 
-- Added: `wxbot status` reports the configured backend, model and masked API key, then probes the backend
-- Added: TOML config file at `~/.config/wxbot/config.toml` (`$WXBOT_CONFIG`/`$XDG_CONFIG_HOME` override the path)
-- Added: `[units] default` sets the starting units, overridden by `--units`
-- Added: The AI backend is now required, so every answer goes through the model
-- Added: -p/--print flag for non-interactive mode, with stdin support
-- Changed: Weather data is always shown as a card and the model adds advice only
-- Changed: Every lookup is now one or two model round-trips, so plain lookups are slower
-- Changed: Remove the zero-LLM direct path, `--ai`, `/now` and `/forecast`
-- Changed: Positional prompt now starts an interactive session; use -p for one-shot
-- Changed: Rewrite in Go
-- Changed: Forecast and tool payload keys are unit-neutral
-- Changed: Streaming is visible while the reply arrives
+- Added: `wxbot status` shows the backend config and checks connectivity
+- Added: TOML config file at `~/.config/wxbot/config.toml`, including `[units] default`
+- Added: -p/--print flag for one-shot mode, with the prompt read from stdin when none is given
+- Changed: The AI backend is now required; every answer goes through the model
 - Changed: macOS 15+ on Apple Silicon is the only supported platform
 - Fixed: Forecast dates shown a day early west of UTC
 
