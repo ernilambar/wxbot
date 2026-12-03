@@ -1,11 +1,10 @@
 # Changelog
 
 ## X.X.X - YYYY-MM-DD
+
 - Added: `wxbot status` reports the configured backend, model and masked API key, then probes the backend
 - Added: TOML config file at `~/.config/wxbot/config.toml` (`$WXBOT_CONFIG`/`$XDG_CONFIG_HOME` override the path)
 - Added: `[units] default` sets the starting units, overridden by `--units`
-
-## 0.2.0 - 2026-12-03
 - Added: The AI backend is now required, so every answer goes through the model
 - Changed: Weather data is always shown as a card and the model adds advice only
 - Changed: Every lookup is now one or two model round-trips, so plain lookups are slower
