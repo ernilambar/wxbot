@@ -72,15 +72,20 @@ A missing file is fine; a malformed one is an error naming the file.
 
 ```sh
 wxbot                                       # REPL
-wxbot "weather in Tokyo?"
-wxbot "forecast for Tokyo 5 days"
-wxbot "weather in Tokyo?" --units imperial
-wxbot "should I bring an umbrella?"
+wxbot "weather in Tokyo?"                     # REPL, first turn from the prompt
 wxbot status                                  # check backend config and connectivity
 
-In the REPL, `/clear` resets the conversation, `/units` toggles metric/imperial,
-and `quit`/`exit` leaves. Add a region or country after a comma to pick among
-same-named places: `weather in Paris, Texas`.
+wxbot -p "weather in Tokyo?"                  # one-shot: print the answer and exit
+wxbot -p "forecast for Tokyo 5 days"
+wxbot -p "weather in Tokyo?" --units imperial
+echo "weather in Tokyo?" | wxbot -p           # prompt from stdin
+```
+
+A positional prompt starts an interactive chat with that prompt as the first
+turn; `-p`/`--print` is the only one-shot path. In the REPL, `/clear` resets the
+conversation, `/units` toggles metric/imperial, and `quit`/`exit` leaves. Add a
+region or country after a comma to pick among same-named places:
+`weather in Paris, Texas`.
 
 `wxbot status` prints the configured base URL, model and masked API key, then
 probes the backend (server reachable, model available, generation works) and

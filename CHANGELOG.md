@@ -6,9 +6,11 @@
 - Added: TOML config file at `~/.config/wxbot/config.toml` (`$WXBOT_CONFIG`/`$XDG_CONFIG_HOME` override the path)
 - Added: `[units] default` sets the starting units, overridden by `--units`
 - Added: The AI backend is now required, so every answer goes through the model
+- Added: -p/--print flag for non-interactive mode, with stdin support
 - Changed: Weather data is always shown as a card and the model adds advice only
 - Changed: Every lookup is now one or two model round-trips, so plain lookups are slower
 - Changed: Remove the zero-LLM direct path, `--ai`, `/now` and `/forecast`
+- Changed: Positional prompt now starts an interactive session; use -p for one-shot
 
 ## 0.1.5 - 2026-10-30
 - Added: Zero-LLM fast path — `weather in <city>`, `/now`, `/forecast <city>`, plus `--ai auto|always|never`
