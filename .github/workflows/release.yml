@@ -41,6 +41,6 @@ jobs:
           (cd dist && shasum -a 256 wxbot-darwin-arm64 > checksums.txt)
 
       - name: Publish release
-        run: gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt NOTICES.md --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

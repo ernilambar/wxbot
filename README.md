@@ -114,4 +114,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, commands, and the quality gate
 ## License
 
 [MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net). Bundled third-party
-software is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+software is listed in [NOTICES.md](NOTICES.md).

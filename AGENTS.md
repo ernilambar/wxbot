@@ -33,7 +33,7 @@ export WXBOT_AI_MODEL="qwen3"
 - **Platforms** — macOS 15+ on Apple Silicon only; releases are built by `scriptc` in `.github/workflows/release.yml`.
 - **Native runtime** — no `Intl`/ICU; validate `unknown` JSON before casting; `npm run coverage` must stay clean.
 - **Changelog** — `CHANGELOG.md` is managed by `@nilambar/flatlog`, never edited by hand: add entries with `npx @nilambar/flatlog bullet "Added: ..."` (prefixes: `Added:`, `Changed:`, `Fixed:`), keep unreleased work under the `X.X.X - YYYY-MM-DD` header, and promote it with `npx @nilambar/flatlog release <version>`.
-- **Notices** — `THIRD_PARTY_NOTICES.md` lists the licenses bundled into the binary; regenerate it with `npm run notices` when `tui`, `smol-toml` or `scriptc` versions change.
+- **Notices** — `NOTICES.md` lists the licenses bundled into the binary; update it by hand when `tui`, `smol-toml` or `scriptc` versions change.
 
 ## Quality gate
 Run these in order — all must exit 0 before declaring a task complete:
