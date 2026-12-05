@@ -101,7 +101,7 @@ function options(chat: Chat, inputText: string): Options {
 
 test("piped REPL", async () => {
     const chat = new FakeChat()
-    const opts = options(chat, "weather in Tokyo\n\n/units\n/clear\n/help\n/bogus\nquit\nignored\n")
+    const opts = options(chat, "weather in Tokyo\n\n/units\n/clear\n/help\n/bogus\n/quit\nignored\n")
     await runREPL(opts, "")
     assert.deepEqual(chat.asked, ["weather in Tokyo"])
     assert.equal(chat.unitsValue, "imperial")
@@ -121,18 +121,34 @@ test("piped EOF does not hang", async () => {
 
 test("initial prompt is not a command", async () => {
     const chat = new FakeChat()
-    const opts = options(chat, "quit\n")
+    const opts = options(chat, "/quit\n")
     await runREPL(opts, "/clear")
     assert.deepEqual(chat.asked, ["/clear"])
     assert.equal(chat.resets, 0)
     assert.ok((opts.out as BufferOutput).text.includes("You: /clear"))
 })
 
-test("exit is case insensitive", async () => {
+test("/EXIT is case insensitive", async () => {
     const chat = new FakeChat()
-    const opts = options(chat, "EXIT\nweather\n")
+    const opts = options(chat, "/EXIT\nweather\n")
     await runREPL(opts, "")
     assert.deepEqual(chat.asked, [])
+})
+
+test("bare quit and exit are prompts, not commands", async () => {
+    const chat = new FakeChat()
+    const opts = options(chat, "quit\nexit\n")
+    await runREPL(opts, "")
+    assert.deepEqual(chat.asked, ["quit", "exit"])
+})
+
+test("/quit and /exit leave the piped REPL", async () => {
+    for (const command of ["/quit", "/exit"]) {
+        const chat = new FakeChat()
+        const opts = options(chat, `${command}\nweather\n`)
+        await runREPL(opts, "")
+        assert.deepEqual(chat.asked, [], command)
+    }
 })
 
 test("writer blocks", () => {

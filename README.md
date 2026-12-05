@@ -8,7 +8,7 @@ AI weather assistant in your terminal.
 - Real-time data via tool calling — never guesses numbers
 - Weather data always shown as a card, with short advice from the model
 - Full-screen chat: scrollable transcript, streamed Markdown replies, sparklines
-- Slash commands: `/help`, `/clear`, `/units`; Ctrl+C cancels a reply
+- Slash commands: `/help`, `/clear`, `/units`, `/quit`; type `/` to list them
 
 ## Install
 
@@ -55,7 +55,8 @@ wxbot status                             # check backend config and connectivity
 ```
 
 In the chat, `/clear` resets the conversation, `/units` toggles
-metric/imperial, and `quit`, `exit` or Esc leaves. Ctrl+C cancels a reply and
+metric/imperial, and `/quit` (or `/exit`, or Esc) leaves. Typing `/`
+lists the commands: ↑/↓ picks one and Enter runs it. Ctrl+C cancels a reply and
 exits when idle; Ctrl+P/Ctrl+N recall earlier prompts. Add a region after a
 comma to pick among same-named places: `weather in Paris, Texas`.
 

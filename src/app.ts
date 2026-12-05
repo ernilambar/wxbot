@@ -22,7 +22,7 @@ import type { ColorName, Line as CardLine, Style as CardStyle } from "./ansi.ts"
 
 import type { AssistantEvents } from "./assistant.ts"
 import type { Chat } from "./chat.ts"
-import { helpText } from "./help.ts"
+import { findCommand, helpText, matchCommands } from "./help.ts"
 import { renderResult } from "./render.ts"
 import { Imperial, Metric } from "./units.ts"
 import type { Result } from "./weather.ts"
@@ -127,10 +127,12 @@ export class AppView implements View {
     private draft = ""
     private lastRedraw = 0
     private spinnerFrame = 0
+    /** The highlighted row of the slash-command menu. */
+    private menuIndex = 0
 
     constructor(deps: ViewDeps) {
         this.deps = deps
-        this.notice(`wxbot ${deps.version} · /help for commands, quit or Esc to exit`)
+        this.notice(`wxbot ${deps.version} · /help for commands, /quit or Esc to exit`)
     }
 
     private notice(message: string): void {
@@ -188,7 +190,10 @@ export class AppView implements View {
     }
 
     private runCommand(command: string, argument: string): void {
-        switch (command) {
+        switch (findCommand(command)?.name) {
+            case "/quit":
+                this.deps.onQuit()
+                return
             case "/help":
                 this.entries.push({ kind: "notice", text: helpText(false) })
                 return
@@ -215,11 +220,6 @@ export class AppView implements View {
         if (trimmed === "") return
         this.historyIndex = -1
         if (this.history[this.history.length - 1] !== trimmed) this.history.push(trimmed)
-        const lowered = trimmed.toLowerCase()
-        if (lowered === "quit" || lowered === "exit") {
-            this.deps.onQuit()
-            return
-        }
         if (trimmed.startsWith("/")) {
             const [command, ...rest] = trimmed.split(/\s+/)
             this.runCommand(command, rest.join(" "))
@@ -275,7 +275,8 @@ export class AppView implements View {
         } else {
             left.push({ text: "idle", style: muted })
         }
-        const hints = this.streaming ? "Ctrl+C cancel " : "^P/^N history · Esc quit "
+        let hints = this.streaming ? "Ctrl+C cancel " : "^P/^N history · Esc quit "
+        if (this.menu().length > 0) hints = "↑/↓ pick · Enter run · Esc close "
         const used = left.reduce((total, span) => total + span.text.length, 0)
         const gap = rect.columns - used - hints.length
         if (gap >= 2) left.push({ text: " ".repeat(gap), style: 0 }, { text: hints, style: muted })
@@ -310,6 +311,7 @@ export class AppView implements View {
         })
         const [glyph, input] = split(inside, "columns", [3, -1])
         text(frame, glyph.x + 1, glyph.y, "›", this.streaming ? muted : primary, glyph)
+        this.drawMenu(frame, body)
         Input.Root(
             frame,
             {
@@ -319,10 +321,15 @@ export class AppView implements View {
                 placeholder: this.streaming ? "" : "Ask about the weather…",
                 onValueChange: (value) => {
                     this.input = value
+                    this.menuIndex = 0
                 },
                 onSubmit: (value) => {
+                    // With the menu open, Enter runs the highlighted command.
+                    const matches = this.menu()
+                    const picked = matches.length > 0 ? matches[Math.min(this.menuIndex, matches.length - 1)].label : value
                     this.input = ""
-                    void this.submit(value)
+                    this.menuIndex = 0
+                    void this.submit(picked)
                 },
             },
             (root) => {
@@ -333,8 +340,54 @@ export class AppView implements View {
         this.drawFooter(frame, footer)
     }
 
+    /** Matching commands while the prompt is a lone "/word"; empty otherwise. */
+    private menu(): ReturnType<typeof matchCommands> {
+        return /^\/\S*$/.test(this.input) ? matchCommands(this.input) : []
+    }
+
+    /** Lists matching commands over the bottom of the transcript, the highlighted one first in color. */
+    private drawMenu(frame: Frame, body: Rect): void {
+        const matches = this.menu()
+        if (matches.length === 0) return
+        const rows = Math.min(matches.length, body.rows)
+        const muted = frame.styles.style(frame.theme.muted)
+        const selected = frame.styles.style(frame.theme.highlight)
+        const lines: TuiLine[] = matches.slice(0, rows).map((match, index) => {
+            const name = ` ${match.label.padEnd(9)}`
+            const active = index === this.menuIndex
+            return [
+                { text: name, style: active ? selected : frame.styles.style(frame.theme.primary) },
+                { text: ` ${match.command.description}`.padEnd(Math.max(0, body.columns - name.length)), style: muted },
+            ]
+        })
+        drawLines(frame, { x: body.x, y: body.y + body.rows - rows, columns: body.columns, rows }, lines)
+    }
+
+    /**
+     * Keys the open menu takes: Up/Down pick, Esc closes. Enter is `onSubmit`'s, and
+     * Tab never arrives: tui moves focus with it before the app sees it.
+     */
+    private menuKeys(key: Key): boolean {
+        const matches = this.menu()
+        if (matches.length === 0) return false
+        switch (key.name) {
+            case "up":
+                this.menuIndex = (this.menuIndex + matches.length - 1) % matches.length
+                return true
+            case "down":
+                this.menuIndex = (this.menuIndex + 1) % matches.length
+                return true
+            case "escape":
+                this.showPrompt("")
+                return true
+            default:
+                return false
+        }
+    }
+
     private showPrompt(value: string): void {
         this.input = value
+        this.menuIndex = 0
         this.prompt?.setValue(value)
     }
 
@@ -357,6 +410,7 @@ export class AppView implements View {
     }
 
     keys = (key: Key): boolean => {
+        if (this.menuKeys(key)) return true
         if (key.ctrl && key.name === "char" && (key.text === "p" || key.text === "n")) {
             this.browse(key.text === "p" ? -1 : 1)
             return true

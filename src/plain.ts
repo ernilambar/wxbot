@@ -1,7 +1,7 @@
 import { linesAnsi, linesText, paint } from "./ansi.ts"
 import type { AssistantEvents } from "./assistant.ts"
 import type { Chat } from "./chat.ts"
-import { helpText } from "./help.ts"
+import { findCommand, helpText } from "./help.ts"
 import { renderResult } from "./render.ts"
 import type { Result } from "./weather.ts"
 
@@ -125,12 +125,12 @@ function reportError(options: Options, error: unknown): void {
 export async function handleLine(options: Options, line: string): Promise<boolean> {
     const trimmed = line.trim()
     if (trimmed === "") return true
-    const lowered = trimmed.toLowerCase()
-    if (lowered === "quit" || lowered === "exit") return false
 
     if (trimmed.startsWith("/")) {
         const command = trimmed.split(/\s+/)[0]
-        switch (command) {
+        switch (findCommand(command)?.name) {
+            case "/quit":
+                return false
             case "/help":
                 options.out.write(`${helpText(options.colorOut)}\n`)
                 return true

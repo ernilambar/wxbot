@@ -147,13 +147,16 @@ test("/help appends help text", () => {
     assert.ok(screenText(app).includes("Commands:"))
 })
 
-test("quit and exit stop the app", () => {
-    const { app, quits } = harness()
+test("bare quit and exit are prompts, not commands", async () => {
+    const { app, chat, quits } = harness()
     app.type("quit")
     app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
     app.type("exit")
     app.press("enter")
-    assert.equal(quits(), 2)
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(chat.asked, ["quit", "exit"])
+    assert.equal(quits(), 0)
 })
 
 test("escape quits while idle", () => {
@@ -327,4 +330,56 @@ test("narrow footer drops the key hints first", () => {
     const footer = app.screen()[19]
     assert.ok(footer.includes("metric °C · idle"), footer)
     assert.ok(!footer.includes("Esc"), footer)
+})
+
+test("typing / lists slash commands over the transcript", () => {
+    const { app } = harness()
+    app.type("/")
+    const screen = app.screen()
+    const rows = screen.slice(12, 16).map((row) => row.trim())
+    assert.ok(rows[0].startsWith("/help") && rows[3].startsWith("/quit"), screen.join("\n"))
+    assert.ok(rows[1].includes("start a fresh conversation"), rows[1])
+    assert.ok(screen[19].includes("Enter run"), screen[19])
+    assert.ok(app.cell(1, 12).inverse, "first command is highlighted")
+})
+
+test("the menu narrows by prefix and offers the alias that matched", () => {
+    const { app } = harness()
+    app.type("/ex")
+    // The one menu row sits right above the input box.
+    const row = app.screen()[15]
+    assert.ok(row.includes("/exit") && !row.includes("/quit"), app.screen().join("\n"))
+    app.press("backspace")
+    app.press("backspace")
+    app.type("zz")
+    assert.ok(!screenText(app).includes("Enter run"), "no match closes the menu")
+})
+
+test("menu keys pick, run and close", async () => {
+    const { app, chat, quits } = harness()
+    app.type("/")
+    app.press("down")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(chat.resets, 1, "Down then Enter runs /clear")
+
+    app.type("/units imperial")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(chat.unitsValue, Imperial, "an argument closes the menu and runs as typed")
+
+    app.type("/")
+    app.press("escape")
+    assert.equal(quits(), 0, "Esc closes the menu instead of quitting")
+    assert.ok(!screenText(app).includes("Enter run"))
+})
+
+test("/quit and /exit stop the app", async () => {
+    const { app, quits } = harness()
+    app.type("/quit")
+    app.press("enter")
+    app.type("/exit")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(quits(), 2)
 })

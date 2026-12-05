@@ -140,7 +140,7 @@ export async function run(argv: string[], streams: Streams): Promise<number> {
     const initialPrompt = args.prompt
     if (!options.inTTY) {
         streams.output.write(
-            'Weather assistant ready. Try "weather in Tokyo?" or "will I need an umbrella this weekend?" — /help for commands, quit to exit.\n\n',
+            'Weather assistant ready. Try "weather in Tokyo?" or "will I need an umbrella this weekend?" — /help for commands, /quit to exit.\n\n',
         )
         const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: false })
         options.input = readlineInput(rl)

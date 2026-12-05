@@ -1,16 +1,52 @@
 import { paint } from "./ansi.ts"
 
+export interface SlashCommand {
+    name: string
+    aliases: string[]
+    description: string
+}
+
+/** Every slash command, in the order help and the TUI menu list them. */
+export const slashCommands: SlashCommand[] = [
+    { name: "/help", aliases: [], description: "show this help" },
+    { name: "/clear", aliases: [], description: "start a fresh conversation (keeps your units)" },
+    { name: "/units", aliases: [], description: "toggle between metric (°C) and imperial (°F)" },
+    { name: "/quit", aliases: ["/exit"], description: "leave wxbot" },
+]
+
+/** The command a typed name or alias stands for, or null. */
+export function findCommand(typed: string): SlashCommand | null {
+    const lowered = typed.toLowerCase()
+    return slashCommands.find((command) => command.name === lowered || command.aliases.includes(lowered)) ?? null
+}
+
+/**
+ * Commands whose name or alias starts with `typed`, each with the spelling that
+ * matched: typing "/ex" offers "/exit", not "/quit".
+ */
+export function matchCommands(typed: string): { label: string; command: SlashCommand }[] {
+    const lowered = typed.toLowerCase()
+    const matches: { label: string; command: SlashCommand }[] = []
+    for (const command of slashCommands) {
+        const label = [command.name, ...command.aliases].find((spelling) => spelling.startsWith(lowered))
+        if (label !== undefined) matches.push({ label, command })
+    }
+    return matches
+}
+
 export function helpText(color: boolean): string {
     const cyan = (text: string): string => paint(text, { fg: "cyan" }, color)
     const yellow = (text: string): string => paint(text, { fg: "yellow" }, color)
+    const rows = slashCommands.map((command) => {
+        const names = [command.name, ...command.aliases].join(", ")
+        return `  ${cyan(names)}${" ".repeat(Math.max(2, 22 - names.length))}${command.description}`
+    })
     return [
         "Commands:",
-        `  ${cyan("/help")}                  show this help`,
-        `  ${cyan("/clear")}                start a fresh conversation (keeps your units)`,
-        `  ${cyan("/units")}                toggle between metric (°C) and imperial (°F)`,
+        ...rows,
         "",
         `Ask about the weather in plain words, e.g. ${cyan("weather in Tokyo")} or ${cyan("will I need an umbrella?")}.`,
-        `Type ${yellow("quit")} or ${yellow("exit")} to leave.`,
+        `Type ${yellow("/quit")} or ${yellow("/exit")} to leave.`,
     ].join("\n")
 }
 
