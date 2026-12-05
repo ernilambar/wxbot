@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { createTestApp } from "tui"
 
-import { AppView, PromptMarker, RedrawIntervalMS, ReplyBar, type ViewDeps } from "../src/app.ts"
+import { AppView, PromptMarker, RedrawIntervalMS, ReplyBar, SpinnerIntervalMS, type ViewDeps } from "../src/app.ts"
 import type { AssistantEvents } from "../src/assistant.ts"
 import type { Chat } from "../src/chat.ts"
 import { Imperial, Metric } from "../src/units.ts"
@@ -253,8 +253,8 @@ test("ctrl+p and ctrl+n walk prompt history and restore the draft", async () => 
     app.press("ctrl+p")
     app.press("ctrl+n")
     app.settle()
-    const prompt = app.screen()[18]
-    assert.ok(prompt.includes("draft"), prompt)
+    const prompt = app.find("› draft")
+    assert.ok(prompt !== null && prompt.y === 17, app.screen().join("\n"))
 })
 
 test("transcript styles prompts, cards, replies and notices apart", async () => {
@@ -291,4 +291,40 @@ test("transcript styles prompts, cards, replies and notices apart", async () => 
 
     const notice = app.find("· wxbot 9.9.9")
     assert.ok(notice !== null && app.cell(notice.x + 2, notice.y).dim, "notice is dim")
+})
+
+test("input box and footer show idle and streaming states", async () => {
+    const { app } = harness({
+        reply: (_events, signal) => {
+            const { promise, reject } = Promise.withResolvers<string>()
+            signal.addEventListener("abort", () => reject(new Error("aborted")))
+            return promise
+        },
+    })
+    let screen = app.screen()
+    assert.ok(screen[16].startsWith("╭") && screen[18].startsWith("╰"), screen.join("\n"))
+    assert.ok(screen[17].includes("› Ask about the weather…"), screen[17])
+    assert.ok(screen[19].includes("metric °C · idle") && screen[19].includes("^P/^N history · Esc quit"), screen[19])
+
+    app.type("weather")
+    app.press("enter")
+    const first = app.screen()[19]
+    await new Promise((resolve) => setTimeout(resolve, SpinnerIntervalMS * 2.5))
+    app.settle()
+    screen = app.screen()
+    assert.ok(screen[16].includes("waiting for the reply"), screen[16])
+    assert.ok(screen[19].includes("streaming") && screen[19].includes("Ctrl+C cancel"), screen[19])
+    assert.notEqual(screen[19], first, "spinner turns")
+
+    app.press("ctrl+c")
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    app.settle()
+    assert.ok(app.screen()[19].includes("idle"))
+})
+
+test("narrow footer drops the key hints first", () => {
+    const { app } = harness({ columns: 24 })
+    const footer = app.screen()[19]
+    assert.ok(footer.includes("metric °C · idle"), footer)
+    assert.ok(!footer.includes("Esc"), footer)
 })

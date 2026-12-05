@@ -4,6 +4,7 @@ import {
     Input,
     ScrollArea,
     createMarkdown,
+    drawBox,
     drawLines,
     split,
     text,
@@ -11,6 +12,7 @@ import {
     type Frame,
     type Key,
     type Line as TuiLine,
+    type Rect,
     type StyleInput,
     type Styles,
     type Theme,
@@ -50,6 +52,10 @@ export interface AppHandle {
 
 /** Frames a second while a reply streams in. */
 export const RedrawIntervalMS = 1000 / 30
+
+/** How often the footer spinner turns while a reply streams in. */
+export const SpinnerIntervalMS = 120
+const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
 
 const SCROLL_KEYS: Record<string, true> = { up: true, down: true, pageup: true, pagedown: true, home: true, end: true }
 
@@ -120,6 +126,7 @@ export class AppView implements View {
     /** The unsent text kept while browsing history. */
     private draft = ""
     private lastRedraw = 0
+    private spinnerFrame = 0
 
     constructor(deps: ViewDeps) {
         this.deps = deps
@@ -221,6 +228,10 @@ export class AppView implements View {
         this.entries.push({ kind: "user", text: trimmed })
         this.streaming = true
         this.controller = new AbortController()
+        const spinner = setInterval(() => {
+            this.spinnerFrame = (this.spinnerFrame + 1) % SPINNER.length
+            this.deps.redraw()
+        }, SpinnerIntervalMS)
         const signal = this.controller.signal
         let reply: Entry | null = null
         const events: AssistantEvents = {
@@ -247,21 +258,33 @@ export class AppView implements View {
                 this.entries.push({ kind: "error", text: message })
             }
         } finally {
+            clearInterval(spinner)
             this.streaming = false
             this.controller = null
         }
         this.requestRedraw(true)
     }
 
-    private footer(): string {
+    /** Units and state on the left, key hints on the right; hints drop first when narrow. */
+    private drawFooter(frame: Frame, rect: Rect): void {
+        const muted = frame.styles.style(frame.theme.muted)
         const units = this.deps.chat.units() === Imperial ? "imperial °F" : "metric °C"
-        const state = this.streaming ? "streaming · Ctrl+C cancels" : "idle"
-        return `${units} · ${state}`
+        const left: TuiLine = [{ text: ` ${units} · `, style: muted }]
+        if (this.streaming) {
+            left.push({ text: `${SPINNER[this.spinnerFrame]} streaming`, style: frame.styles.style(frame.theme.primary) })
+        } else {
+            left.push({ text: "idle", style: muted })
+        }
+        const hints = this.streaming ? "Ctrl+C cancel " : "^P/^N history · Esc quit "
+        const used = left.reduce((total, span) => total + span.text.length, 0)
+        const gap = rect.columns - used - hints.length
+        if (gap >= 2) left.push({ text: " ".repeat(gap), style: 0 }, { text: hints, style: muted })
+        drawLines(frame, rect, [left])
     }
 
     view = (frame: Frame): void => {
         const { rect } = frame
-        const [header, body, input, footer] = split(rect, "rows", [1, -1, 1, 1])
+        const [header, body, box, footer] = split(rect, "rows", [1, -1, 3, 1])
         const primary = frame.styles.style(frame.theme.primary)
         const muted = frame.styles.style(frame.theme.muted)
         // The prompt keeps the keys: the transcript is scrolled from `keys`.
@@ -279,13 +302,21 @@ export class AppView implements View {
                 })
             },
         )
+        const inside = drawBox(frame.cells, box, {
+            border: "rounded",
+            style: this.streaming ? muted : primary,
+            title: this.streaming ? " waiting for the reply " : "",
+            titleStyle: muted,
+        })
+        const [glyph, input] = split(inside, "columns", [3, -1])
+        text(frame, glyph.x + 1, glyph.y, "›", this.streaming ? muted : primary, glyph)
         Input.Root(
             frame,
             {
                 id: "prompt",
                 label: "Prompt",
                 value: this.input,
-                placeholder: this.streaming ? "waiting for the reply…" : "Ask about the weather…",
+                placeholder: this.streaming ? "" : "Ask about the weather…",
                 onValueChange: (value) => {
                     this.input = value
                 },
@@ -299,7 +330,7 @@ export class AppView implements View {
                 Input.Field(root, input)
             },
         )
-        text(frame, footer.x, footer.y, this.footer(), muted, footer)
+        this.drawFooter(frame, footer)
     }
 
     private showPrompt(value: string): void {
