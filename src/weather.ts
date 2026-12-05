@@ -12,6 +12,19 @@ export interface Coords {
     city: string
 }
 
+export type GeocodeResult =
+    | { kind: "ok"; coords: Coords }
+    | { kind: "not_found"; query: string; candidates: string[] }
+    | { kind: "ambiguous"; query: string; candidates: string[] }
+
+// GeocodeCount is how many matches to fetch per lookup.
+const GeocodeCount = "10"
+// MaxCandidates caps the alternatives listed in a location error.
+const MaxCandidates = 5
+// AmbiguityRatio is how many times more populous an unqualified top match must
+// be than every match in another country to be picked without asking.
+const AmbiguityRatio = 2
+
 export interface Current {
     city: string
     temperature: number | null
@@ -140,6 +153,38 @@ function matchesQualifier(loc: Record<string, unknown>, qualifier: string): bool
     return false
 }
 
+function candidateLabels(locations: Record<string, unknown>[]): string[] {
+    const labels: string[] = []
+    for (const loc of locations) {
+        const label = locationLabel(loc)
+        if (label !== "" && !labels.includes(label)) labels.push(label)
+        if (labels.length === MaxCandidates) break
+    }
+    return labels
+}
+
+// isAmbiguous reports whether a match in another country is too close in
+// population to the top match to pick the top one silently.
+function isAmbiguous(locations: Record<string, unknown>[]): boolean {
+    const top = locations[0]
+    const country = stringField(top, "country_code")
+    const population = floatField(top, "population") ?? 0
+    for (const other of locations.slice(1)) {
+        if (stringField(other, "country_code") === country) continue
+        if ((floatField(other, "population") ?? 0) * AmbiguityRatio >= population) return true
+    }
+    return false
+}
+
+function geocodeError(result: Exclude<GeocodeResult, { kind: "ok" }>): string {
+    const options = result.candidates.join("; ")
+    if (result.kind === "ambiguous") {
+        return `ambiguous location: ${result.query}. Matches: ${options}`
+    }
+    const message = `could not find location: ${result.query}`
+    return options === "" ? message : `${message}. Similar names: ${options}`
+}
+
 export function normalizeDays(raw: unknown): number {
     let days = 3
     if (typeof raw === "number" && Number.isInteger(raw)) {
@@ -207,7 +252,7 @@ export class WeatherClient {
         }
     }
 
-    async geocode(city: string): Promise<Coords | null> {
+    async geocode(city: string): Promise<GeocodeResult> {
         const input = city.trim()
         if (input === "") {
             throw new Error("a non-empty city name is required")
@@ -222,22 +267,26 @@ export class WeatherClient {
 
         const url = new URL(this.geocodeURL)
         url.searchParams.set("name", name)
-        url.searchParams.set("count", qualifiers.length > 0 ? "10" : "1")
+        url.searchParams.set("count", GeocodeCount)
+        for (const qualifier of qualifiers) {
+            if (/^[A-Za-z]{2}$/.test(qualifier)) url.searchParams.set("countryCode", qualifier.toUpperCase())
+        }
 
         const data = await this.fetchJSON(url.toString())
         const resultsValue = data.results
-        const results = Array.isArray(resultsValue) ? resultsValue : []
-        if (results.length === 0) {
-            return null
+        const locations: Record<string, unknown>[] = []
+        for (const value of Array.isArray(resultsValue) ? resultsValue : []) {
+            if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+                locations.push(value as Record<string, unknown>)
+            }
+        }
+        if (locations.length === 0) {
+            return { kind: "not_found", query: input, candidates: [] }
         }
 
         let loc: Record<string, unknown> | null = null
         if (qualifiers.length > 0) {
-            for (const candidateValue of results) {
-                if (typeof candidateValue !== "object" || candidateValue === null || Array.isArray(candidateValue)) {
-                    continue
-                }
-                const candidate = candidateValue as Record<string, unknown>
+            for (const candidate of locations) {
                 let all = true
                 for (const qualifier of qualifiers) {
                     if (!matchesQualifier(candidate, qualifier)) {
@@ -250,35 +299,39 @@ export class WeatherClient {
                     break
                 }
             }
-        } else {
-            const first = results[0]
-            if (typeof first === "object" && first !== null && !Array.isArray(first)) {
-                loc = first as Record<string, unknown>
+            if (loc === null) {
+                return { kind: "not_found", query: input, candidates: candidateLabels(locations) }
             }
-        }
-        if (loc === null) {
-            return null
+        } else {
+            if (isAmbiguous(locations)) {
+                return { kind: "ambiguous", query: input, candidates: candidateLabels(locations) }
+            }
+            loc = locations[0]
         }
 
         const label = locationLabel(loc)
         return {
-            lat: floatField(loc, "latitude") ?? 0,
-            lon: floatField(loc, "longitude") ?? 0,
-            tz: stringField(loc, "timezone") || "auto",
-            city: label === "" ? input : label,
+            kind: "ok",
+            coords: {
+                lat: floatField(loc, "latitude") ?? 0,
+                lon: floatField(loc, "longitude") ?? 0,
+                tz: stringField(loc, "timezone") || "auto",
+                city: label === "" ? input : label,
+            },
         }
     }
 
     async currentConditions(city: string, units: Units): Promise<Result> {
-        let coords: Coords | null
+        let found: GeocodeResult
         try {
-            coords = await this.geocode(city)
+            found = await this.geocode(city)
         } catch (error) {
             return { error: errorText(error) }
         }
-        if (coords === null) {
-            return { error: `could not find location: ${city}` }
+        if (found.kind !== "ok") {
+            return { error: geocodeError(found) }
         }
+        const coords = found.coords
 
         const url = new URL(this.forecastURL)
         url.searchParams.set("latitude", String(coords.lat))
@@ -338,15 +391,16 @@ export class WeatherClient {
     }
 
     async dailyForecast(city: string, days: number, units: Units): Promise<Result> {
-        let coords: Coords | null
+        let found: GeocodeResult
         try {
-            coords = await this.geocode(city)
+            found = await this.geocode(city)
         } catch (error) {
             return { error: errorText(error) }
         }
-        if (coords === null) {
-            return { error: `could not find location: ${city}` }
+        if (found.kind !== "ok") {
+            return { error: geocodeError(found) }
         }
+        const coords = found.coords
 
         const url = new URL(this.forecastURL)
         url.searchParams.set("latitude", String(coords.lat))

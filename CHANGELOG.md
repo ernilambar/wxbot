@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 - 2026-12-05
+- Changed: List similar place names when a location is not found
+- Fixed: Ask which place is meant when a name matches places in several countries, instead of picking the first
+
 ## 0.3.0 - 2026-12-05
 - Added: Full-screen chat with a scrollable transcript, streamed Markdown replies, and Ctrl+C to cancel a reply
 - Added: Ctrl+P/Ctrl+N recall earlier prompts in the chat

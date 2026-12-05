@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net"
 import { test } from "node:test"
 
 import { Imperial, Metric } from "../src/units.ts"
-import { WeatherClient, isWeatherError, normalizeDays } from "../src/weather.ts"
+import { type Coords, type GeocodeResult, WeatherClient, isWeatherError, normalizeDays } from "../src/weather.ts"
 
 const geocodeResponse = {
     results: [
@@ -142,11 +142,15 @@ function lastQuery(queries: URLSearchParams[]): URLSearchParams {
     return query
 }
 
+function coordsOf(result: GeocodeResult): Coords {
+    if (result.kind !== "ok") assert.fail(`expected a location, got ${result.kind}`)
+    return result.coords
+}
+
 test("geocode", async (t) => {
     const server = await newServer()
     t.after(() => server.close())
-    const coords = await server.client().geocode("Tokyo")
-    assert.ok(coords)
+    const coords = coordsOf(await server.client().geocode("Tokyo"))
     assert.equal(coords.lat, 35.6895)
     assert.equal(coords.lon, 139.6917)
     assert.equal(coords.tz, "Asia/Tokyo")
@@ -157,8 +161,7 @@ test("geocode timezone fallback", async (t) => {
     const server = await newServer()
     t.after(() => server.close())
     server.setGeocode({ results: [{ name: "Nowhere", latitude: 1.0, longitude: 2.0 }] })
-    const coords = await server.client().geocode("Nowhere")
-    assert.ok(coords)
+    const coords = coordsOf(await server.client().geocode("Nowhere"))
     assert.equal(coords.tz, "auto")
 })
 
@@ -166,7 +169,11 @@ test("geocode not found", async (t) => {
     const server = await newServer()
     t.after(() => server.close())
     server.setGeocode({ results: [] })
-    assert.equal(await server.client().geocode("Atlantis"), null)
+    assert.deepEqual(await server.client().geocode("Atlantis"), {
+        kind: "not_found",
+        query: "Atlantis",
+        candidates: [],
+    })
 })
 
 test("geocode qualifier", async (t) => {
@@ -194,18 +201,70 @@ test("geocode qualifier", async (t) => {
     })
     const client = server.client()
 
-    const texas = await client.geocode("Paris, Texas")
-    assert.ok(texas)
+    const texas = coordsOf(await client.geocode("Paris, Texas"))
     assert.equal(texas.city, "Paris, Texas, United States")
     assert.equal(server.geocodeQueries[0].get("name"), "Paris")
     assert.equal(server.geocodeQueries[0].get("count"), "10")
+    assert.equal(server.geocodeQueries[0].get("countryCode"), null)
 
-    const us = await client.geocode("Paris, US")
-    assert.ok(us)
+    const us = coordsOf(await client.geocode("Paris, us"))
     assert.equal(us.lat, 33.66)
+    assert.equal(server.geocodeQueries[1].get("countryCode"), "US")
 
-    assert.equal(await client.geocode("Paris, Japan"), null)
+    assert.deepEqual(await client.geocode("Paris, Japan"), {
+        kind: "not_found",
+        query: "Paris, Japan",
+        candidates: ["Paris, Île-de-France, France", "Paris, Texas, United States"],
+    })
 })
+
+test("geocode ambiguity", async (t) => {
+    const server = await newServer()
+    t.after(() => server.close())
+    const client = server.client()
+    const paris = {
+        name: "Paris",
+        admin1: "Île-de-France",
+        country: "France",
+        country_code: "FR",
+        population: 2138551,
+        latitude: 48.85,
+        longitude: 2.35,
+    }
+    const texas = {
+        name: "Paris",
+        admin1: "Texas",
+        country: "United States",
+        country_code: "US",
+        population: 24782,
+        latitude: 33.66,
+        longitude: -95.55,
+    }
+
+    server.setGeocode({ results: [paris, texas] })
+    assert.equal(coordsOf(await client.geocode("Paris")).lat, 48.85)
+    assert.equal(server.geocodeQueries[0].get("count"), "10")
+
+    server.setGeocode({ results: [paris, { ...texas, population: 1500000 }] })
+    assert.deepEqual(await client.geocode("Paris"), {
+        kind: "ambiguous",
+        query: "Paris",
+        candidates: ["Paris, Île-de-France, France", "Paris, Texas, United States"],
+    })
+
+    server.setGeocode({ results: [texas, { ...texas, admin1: "Tennessee", population: 10150 }] })
+    assert.equal(coordsOf(await client.geocode("Paris")).lat, 33.66)
+
+    server.setGeocode({
+        results: [
+            { name: "Chitwān", admin1: "Madhya Pradesh", country: "India", country_code: "IN" },
+            { name: "Chitwangule", admin1: "Mtwara", country: "Tanzania", country_code: "TZ" },
+        ],
+    })
+    const chitwan = await client.geocode("Chitwan")
+    assert.equal(chitwan.kind, "ambiguous")
+})
+
 
 test("current conditions", async (t) => {
     const server = await newServer()
@@ -233,6 +292,32 @@ test("current conditions unknown city", async (t) => {
     const result = await server.client().currentConditions("Atlantis", Metric)
     assert.ok(isWeatherError(result))
     assert.match(result.error, /Atlantis/)
+})
+
+test("location error lists matches", async (t) => {
+    const server = await newServer()
+    t.after(() => server.close())
+    server.setGeocode({
+        results: [
+            { name: "Chitwān", admin1: "Madhya Pradesh", country: "India", country_code: "IN" },
+            { name: "Chitwangule", admin1: "Mtwara", country: "Tanzania", country_code: "TZ" },
+        ],
+    })
+    const client = server.client()
+
+    const missing = await client.currentConditions("Chitwan, Nepal", Metric)
+    assert.ok(isWeatherError(missing))
+    assert.equal(
+        missing.error,
+        "could not find location: Chitwan, Nepal. Similar names: Chitwān, Madhya Pradesh, India; Chitwangule, Mtwara, Tanzania",
+    )
+
+    const ambiguous = await client.dailyForecast("Chitwan", 3, Metric)
+    assert.ok(isWeatherError(ambiguous))
+    assert.equal(
+        ambiguous.error,
+        "ambiguous location: Chitwan. Matches: Chitwān, Madhya Pradesh, India; Chitwangule, Mtwara, Tanzania",
+    )
 })
 
 test("HTTP error", async (t) => {

@@ -30,7 +30,7 @@ export function weatherTools(): ToolDefinition[] {
                     properties: {
                         city: {
                             type: "string",
-                            description: `City name, optionally with region or country, e.g. "Paris, Texas"`,
+                            description: `City or town name, optionally with region or country, e.g. "Paris, Texas". Include the country when the user names one. For a district, use its main town. If the result lists matches, ask the user which one instead of guessing`,
                         },
                     },
                     required: ["city"],
@@ -48,7 +48,7 @@ export function weatherTools(): ToolDefinition[] {
                     properties: {
                         city: {
                             type: "string",
-                            description: `City name, optionally with region or country, e.g. "Paris, Texas"`,
+                            description: `City or town name, optionally with region or country, e.g. "Paris, Texas". Include the country when the user names one. For a district, use its main town. If the result lists matches, ask the user which one instead of guessing`,
                         },
                         days: {
                             type: "integer",
