@@ -27,11 +27,5 @@ insert_final_newline = false
 indent_style = space
 indent_size = 2
 
-[*.go]
-indent_style = tab
-
-[go.mod]
-indent_style = tab
-
 [Makefile]
 indent_style = tab

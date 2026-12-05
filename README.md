@@ -7,8 +7,8 @@ AI weather assistant in your terminal.
 - Current weather + multi-day forecast via [Open-Meteo](https://open-meteo.com)
 - Real-time data via tool calling — never guesses numbers
 - Weather data always shown as a card, with short advice from the model
-- Conversational memory across turns, streamed replies, sparklines
-- Slash commands: `/help`, `/clear`, `/units`
+- Full-screen chat: scrollable transcript, streamed Markdown replies, sparklines
+- Slash commands: `/help`, `/clear`, `/units`; Ctrl+C cancels a reply
 
 ## Install / Upgrade
 
@@ -34,11 +34,15 @@ sudo mv wxbot /usr/local/bin/
 wxbot --version
 ```
 
-**Build from source** (requires [Go](https://go.dev) ≥ 1.27):
+**Build from source** (requires [Node.js](https://nodejs.org) 24 and the Xcode Command Line Tools):
 
 ```bash
-go install github.com/ernilambar/wxbot/cmd/wxbot@latest
+git clone https://github.com/ernilambar/wxbot.git && cd wxbot
+npm ci
+npm run build    # native binary at dist/wxbot
 ```
+
+The binary is standalone; Node.js is needed only to build it.
 
 ## Configure
 
@@ -70,8 +74,8 @@ A missing file is fine; a malformed one is an error naming the file.
 ## Usage
 
 ```sh
-wxbot                                       # REPL
-wxbot "weather in Tokyo?"                     # REPL, first turn from the prompt
+wxbot                                         # full-screen chat
+wxbot "weather in Tokyo?"                     # chat, first turn from the prompt
 wxbot status                                  # check backend config and connectivity
 
 wxbot -p "weather in Tokyo?"                  # one-shot: print the answer and exit
@@ -81,8 +85,11 @@ echo "weather in Tokyo?" | wxbot -p           # prompt from stdin
 ```
 
 A positional prompt starts an interactive chat with that prompt as the first
-turn; `-p`/`--print` is the only one-shot path. In the REPL, `/clear` resets the
-conversation, `/units` toggles metric/imperial, and `quit`/`exit` leaves. Add a
+turn; `-p`/`--print` is the only one-shot path. In the chat, `/clear` resets the
+conversation, `/units` toggles metric/imperial, and `quit`/`exit` (or Esc)
+leaves. Ctrl+C cancels a reply in progress and exits when idle. The chat uses
+the terminal's alternate screen, so it is not left in shell scrollback; when
+stdin is not a terminal, wxbot falls back to a plain line-based chat. Add a
 region or country after a comma to pick among same-named places:
 `weather in Paris, Texas`.
 
@@ -97,7 +104,7 @@ ollama pull qwen3
 export WXBOT_AI_BASE_URL="http://localhost:11434/v1"
 export WXBOT_AI_API_KEY="not-needed"
 export WXBOT_AI_MODEL="qwen3"
-go run ./cmd/wxbot
+npm run dev
 ```
 
 ## Contributing
@@ -106,4 +113,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, commands, and the quality gate
 
 ## License
 
-[MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net)
+[MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net). Bundled third-party
+software is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

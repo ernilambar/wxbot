@@ -8,8 +8,9 @@
     "dev": "node src/main.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "coverage": "scriptc coverage src/main.ts",
-    "build": "scriptc build src/main.ts -o dist/wxbot"
+    "coverage": "scriptc coverage src/main.ts --fail-on=dynamic-slots",
+    "build": "scriptc build src/main.ts -o dist/wxbot",
+    "notices": "node scripts/notices.mjs"
   },
   "dependencies": {
     "smol-toml": "1.9.1",

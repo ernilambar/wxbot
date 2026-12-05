@@ -1,5 +1,9 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Added: Full-screen chat with a scrollable transcript, streamed Markdown replies, and Ctrl+C to cancel a reply
+- Changed: Rewritten in TypeScript and compiled to a standalone native binary with scriptc
+
 ## 0.2.0 - 2026-12-03
 
 - Added: `wxbot status` shows the backend config and checks connectivity

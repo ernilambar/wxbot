@@ -1,11 +1,12 @@
 # AGENTS.md
 
 ## Overview
-wxbot is a conversational weather assistant CLI that talks to any OpenAI-compatible backend. Core stack: Go, the OpenAI Go SDK (`github.com/openai/openai-go/v3`), Open-Meteo for weather data, TOML config (`github.com/BurntSushi/toml`), and golangci-lint for linting.
+wxbot is a conversational weather assistant CLI that talks to any OpenAI-compatible backend. Core stack: TypeScript compiled to a native binary by `scriptc`, the `tui` library for the full-screen chat, a hand-written OpenAI-compatible client (`fetch` + SSE), Open-Meteo for weather data, and TOML config (`smol-toml`).
 
 ## Setup
+Requires Node.js 24 (Xcode Command Line Tools for native builds).
 ```bash
-go mod download
+npm ci
 ```
 
 Required environment variables:
@@ -18,25 +19,24 @@ export WXBOT_AI_MODEL="qwen3"
 ## Commands
 | Task | Command |
 |---|---|
-| Build | `go build -o dist/wxbot ./cmd/wxbot` |
-| Test | `go test ./...` |
-| Test (race) | `go test -race ./...` |
-| Lint | `golangci-lint run` |
-| Format | `gofmt -w .` |
-| Vet | `go vet ./...` |
+| Build | `npm run build` |
+| Test | `npm test` |
+| Typecheck | `npm run typecheck` |
+| Coverage | `npm run coverage` |
 | Changelog | `npx @nilambar/flatlog bullet "<Prefix: text>"` |
 | Changelog validate | `npx @nilambar/flatlog validate` |
-| Run | `go run ./cmd/wxbot` |
+| Run | `npm run dev` |
 
 ## Conventions
-- **Layout** — `cmd/wxbot/main.go` is the entry point; packages live in `internal/` (`config`, `llm`, `weather`, `assistant`, `render`, `status`, `cli`).
-- **Version** — injected at build time: `-ldflags "-X main.version=0.2.0"`; the default is `dev`.
-- **Platforms** — macOS 15+ on Apple Silicon only; releases are built with GoReleaser (`.goreleaser.yml`).
+- **Layout** — `src/main.ts` is the entry point; modules live in `src/` (`config`, `openai`, `assistant`, `weather`, `render`, `plain`, `status`, `app`), tests in `test/`.
+- **Version** — injected at build time: `--define='process.env.WXBOT_VERSION="0.3.0"'`; the default is `dev`.
+- **Platforms** — macOS 15+ on Apple Silicon only; releases are built by `scriptc` in `.github/workflows/release.yml`.
+- **Native runtime** — no `Intl`/ICU; validate `unknown` JSON before casting; `npm run coverage` must stay clean.
 - **Changelog** — `CHANGELOG.md` is managed by `@nilambar/flatlog`, never edited by hand: add entries with `npx @nilambar/flatlog bullet "Added: ..."` (prefixes: `Added:`, `Changed:`, `Fixed:`), keep unreleased work under the `X.X.X - YYYY-MM-DD` header, and promote it with `npx @nilambar/flatlog release <version>`.
-- **Linting** — golangci-lint v2; config lives in `.golangci.yml`.
+- **Notices** — `THIRD_PARTY_NOTICES.md` lists the licenses bundled into the binary; regenerate it with `npm run notices` when `tui`, `smol-toml` or `scriptc` versions change.
 
 ## Quality gate
 Run these in order — all must exit 0 before declaring a task complete:
 ```bash
-go mod verify && test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run && go test -race ./... && npx @nilambar/flatlog validate
+npm ci && npm run typecheck && npm test && npm run coverage && npm run build && npx @nilambar/flatlog validate
 ```
