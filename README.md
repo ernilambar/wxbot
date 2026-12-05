@@ -56,8 +56,8 @@ wxbot status                             # check backend config and connectivity
 
 In the chat, `/clear` resets the conversation, `/units` toggles
 metric/imperial, and `quit`, `exit` or Esc leaves. Ctrl+C cancels a reply and
-exits when idle. Add a region after a comma to pick among same-named places:
-`weather in Paris, Texas`.
+exits when idle; Ctrl+P/Ctrl+N recall earlier prompts. Add a region after a
+comma to pick among same-named places: `weather in Paris, Texas`.
 
 ## Contributing
 

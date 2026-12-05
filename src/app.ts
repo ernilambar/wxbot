@@ -79,6 +79,13 @@ export class AppView implements View {
     private controller: AbortController | null = null
     private markdown: { lines(source: string, columns: number): TuiLine[] } | null = null
     private transcript: { scroll: (key: Key) => boolean } | null = null
+    private prompt: { setValue: (value: string) => void } | null = null
+    /** Submitted prompts, oldest first; Ctrl+P/Ctrl+N walk them. */
+    private readonly history: string[] = []
+    /** The history entry shown, or -1 while editing a new prompt. */
+    private historyIndex = -1
+    /** The unsent text kept while browsing history. */
+    private draft = ""
     private lastRedraw = 0
 
     constructor(deps: ViewDeps) {
@@ -158,6 +165,8 @@ export class AppView implements View {
     private async submit(value: string): Promise<void> {
         const trimmed = value.trim()
         if (trimmed === "") return
+        this.historyIndex = -1
+        if (this.history[this.history.length - 1] !== trimmed) this.history.push(trimmed)
         const lowered = trimmed.toLowerCase()
         if (lowered === "quit" || lowered === "exit") {
             this.deps.onQuit()
@@ -246,12 +255,42 @@ export class AppView implements View {
                     void this.submit(value)
                 },
             },
-            (root) => Input.Field(root, input),
+            (root) => {
+                this.prompt = root.api
+                Input.Field(root, input)
+            },
         )
         text(frame, footer.x, footer.y, this.footer(), muted, footer)
     }
 
+    private showPrompt(value: string): void {
+        this.input = value
+        this.prompt?.setValue(value)
+    }
+
+    /** Steps through history: -1 is older (Ctrl+P), 1 is newer (Ctrl+N). */
+    private browse(step: -1 | 1): void {
+        if (this.history.length === 0) return
+        if (this.historyIndex === -1) {
+            if (step === 1) return
+            this.draft = this.input
+            this.historyIndex = this.history.length - 1
+        } else {
+            this.historyIndex = Math.max(0, this.historyIndex + step)
+        }
+        if (this.historyIndex >= this.history.length) {
+            this.historyIndex = -1
+            this.showPrompt(this.draft)
+            return
+        }
+        this.showPrompt(this.history[this.historyIndex])
+    }
+
     keys = (key: Key): boolean => {
+        if (key.ctrl && key.name === "char" && (key.text === "p" || key.text === "n")) {
+            this.browse(key.text === "p" ? -1 : 1)
+            return true
+        }
         if (key.ctrl && key.name === "char" && key.text === "c") {
             if (this.streaming) {
                 this.controller?.abort()

@@ -209,3 +209,27 @@ test("narrow terminal keeps the layout", () => {
     assert.ok(screen.includes("wxbot"), screen)
     assert.ok(screen.includes("metric °C · idle"), screen)
 })
+
+test("ctrl+p and ctrl+n walk prompt history and restore the draft", async () => {
+    const { app, chat } = harness()
+    for (const prompt of ["weather in Tokyo", "weather in Oslo", "weather in Oslo"]) {
+        app.type(prompt)
+        app.press("enter")
+        await new Promise((resolve) => setImmediate(resolve))
+    }
+    app.type("draft")
+    app.press("ctrl+p")
+    app.press("ctrl+p")
+    // Repeated prompts are stored once, so two steps back reach Tokyo.
+    app.press("ctrl+p")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(chat.asked.slice(3), ["weather in Tokyo"])
+
+    app.type("draft")
+    app.press("ctrl+p")
+    app.press("ctrl+n")
+    app.settle()
+    const prompt = app.screen()[18]
+    assert.ok(prompt.includes("draft"), prompt)
+})
