@@ -1,7 +1,9 @@
 // Command wxbot is the AI weather assistant CLI.
 import { readFileSync } from "node:fs"
 import { createInterface, type Interface } from "node:readline"
+import { runApp } from "tui"
 
+import { AppView, type AppHandle } from "./app.ts"
 import { parse, type Args } from "./args.ts"
 import { Assistant } from "./assistant.ts"
 import { AssistantChat } from "./chat.ts"
@@ -11,6 +13,7 @@ import { validate } from "./llm.ts"
 import { OpenAIClient } from "./openai.ts"
 import { runPrint, runREPL, type LinesInput, type Options, type Output } from "./plain.ts"
 import { runStatus } from "./status.ts"
+import { wxbotTheme } from "./theme.ts"
 
 const version = process.env.WXBOT_VERSION ?? "dev"
 
@@ -133,18 +136,37 @@ export async function run(argv: string[], streams: Streams): Promise<number> {
         return 0
     }
 
-    streams.output.write(
-        'Weather assistant ready. Try "weather in Tokyo?" or "will I need an umbrella this weekend?" — /help for commands, quit to exit.\n\n',
-    )
-    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: false })
-    options.input = readlineInput(rl)
-    try {
-        await runREPL(options, args.prompt)
-    } catch (error) {
-        report(error, streams)
-        return 1
-    } finally {
-        rl.close()
+    const chat = options.chat
+    const initialPrompt = args.prompt
+    if (!options.inTTY) {
+        streams.output.write(
+            'Weather assistant ready. Try "weather in Tokyo?" or "will I need an umbrella this weekend?" — /help for commands, quit to exit.\n\n',
+        )
+        const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: false })
+        options.input = readlineInput(rl)
+        try {
+            await runREPL(options, initialPrompt)
+        } catch (error) {
+            report(error, streams)
+            return 1
+        } finally {
+            rl.close()
+        }
+        return 0
+    }
+
+    let app: AppHandle | null = null
+    const view = new AppView({
+        chat,
+        version,
+        redraw: () => app?.redraw(),
+        ask: (message, events, signal) => chat.askStream(message, events, signal),
+        onQuit: () => app?.stop(),
+    })
+    app = runApp({ view: view.view, keys: view.keys, theme: wxbotTheme, mouse: true })
+    if (initialPrompt !== "") {
+        app.type(initialPrompt)
+        app.press("enter")
     }
     return 0
 }
