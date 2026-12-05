@@ -3,10 +3,33 @@ import { test } from "node:test"
 
 import { createTestApp } from "tui"
 
-import { AppView, RedrawIntervalMS, type ViewDeps } from "../src/app.ts"
+import { AppView, PromptMarker, RedrawIntervalMS, ReplyBar, type ViewDeps } from "../src/app.ts"
 import type { AssistantEvents } from "../src/assistant.ts"
 import type { Chat } from "../src/chat.ts"
 import { Imperial, Metric } from "../src/units.ts"
+import type { Current } from "../src/weather.ts"
+
+const current: Current = {
+    city: "Tokyo",
+    temperature: 21.5,
+    apparent_temperature: 22.1,
+    humidity_pct: 60,
+    wind_speed: 12.3,
+    wind_direction: 220,
+    wind_gusts: 18.9,
+    precipitation: 0.2,
+    rain: 0.1,
+    showers: 0.1,
+    snowfall: 0,
+    weather_code: 2,
+    cloud_cover_pct: 45,
+    pressure_hpa: 1012,
+    uv_index: 4.5,
+    is_day: 1,
+    sunrise: "2026-08-23T04:30:00",
+    sunset: "2026-08-23T18:15:00",
+    units: Metric,
+}
 
 class FakeChat implements Chat {
     unitsValue: string = Metric
@@ -91,7 +114,7 @@ test("submitting a prompt streams the reply", async () => {
     app.settle()
     const screen = screenText(app)
     assert.deepEqual(chat.asked, ["weather in Tokyo"])
-    assert.ok(screen.includes("You: weather in Tokyo"), screen)
+    assert.ok(screen.includes("› weather in Tokyo"), screen)
     assert.ok(screen.includes("It is sunny in Tokyo."), screen)
 })
 
@@ -232,4 +255,40 @@ test("ctrl+p and ctrl+n walk prompt history and restore the draft", async () => 
     app.settle()
     const prompt = app.screen()[18]
     assert.ok(prompt.includes("draft"), prompt)
+})
+
+test("transcript styles prompts, cards, replies and notices apart", async () => {
+    const { app } = harness({
+        columns: 70,
+        reply: async (events) => {
+            events.onToolResult?.("getCurrentWeather", current)
+            events.onDelta?.("Mild and **dry** today.")
+            return "Mild and dry today."
+        },
+    })
+    app.type("weather in Tokyo")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    app.settle()
+
+    const prompt = app.find(`${PromptMarker}weather in Tokyo`)
+    assert.ok(prompt !== null, app.screen().join("\n"))
+    const marker = app.cell(prompt.x, prompt.y)
+    assert.ok(marker.bold || marker.fg !== "default", "marker is styled")
+    assert.ok(app.cell(prompt.x + PromptMarker.length, prompt.y).bold, "prompt text is bold")
+    // A blank row separates the notice above from the turn.
+    assert.equal(app.screen()[prompt.y - 1].trim(), "")
+
+    const temperature = app.find("21.5°")
+    assert.ok(temperature !== null)
+    assert.notEqual(app.cell(temperature.x, temperature.y).fg, "default", "card keeps its colors")
+
+    const reply = app.find(`${ReplyBar}Mild and`)
+    assert.ok(reply !== null)
+    assert.ok(app.cell(reply.x, reply.y).dim, "reply bar is dim")
+    const bold = app.find("dry")
+    assert.ok(bold !== null && app.cell(bold.x, bold.y).bold, "Markdown bold survives")
+
+    const notice = app.find("· wxbot 9.9.9")
+    assert.ok(notice !== null && app.cell(notice.x + 2, notice.y).dim, "notice is dim")
 })

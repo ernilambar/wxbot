@@ -4,14 +4,19 @@ import {
     Input,
     ScrollArea,
     createMarkdown,
+    drawLines,
     split,
     text,
     wrap,
     type Frame,
     type Key,
     type Line as TuiLine,
+    type StyleInput,
     type Styles,
+    type Theme,
 } from "tui"
+
+import type { ColorName, Line as CardLine, Style as CardStyle } from "./ansi.ts"
 
 import type { AssistantEvents } from "./assistant.ts"
 import type { Chat } from "./chat.ts"
@@ -56,19 +61,47 @@ interface Entry {
     result?: Result
 }
 
-function entryLabel(entry: Entry): string {
-    switch (entry.kind) {
-        case "user":
-            return "You: "
-        case "assistant":
-            return ""
-        case "card":
-            return ""
-        case "notice":
-            return "· "
-        case "error":
-            return "Error: "
+const PALETTE: Record<ColorName, StyleInput["fg"]> = {
+    red: 1,
+    green: 2,
+    yellow: 3,
+    blue: 4,
+    magenta: 5,
+    cyan: 6,
+    default: "default",
+}
+
+/** Marks a user prompt's first row. */
+export const PromptMarker = "› "
+/** Runs down the left of an assistant reply. */
+export const ReplyBar = "│ "
+
+function cardStyle(style: CardStyle | undefined, styles: Styles): number {
+    if (style === undefined) return 0
+    const input: StyleInput = {}
+    if (style.fg !== undefined) input.fg = PALETTE[style.fg]
+    if (style.bold === true) input.bold = true
+    if (style.dim === true) input.dim = true
+    return styles.style(input)
+}
+
+function cardLines(lines: CardLine[], styles: Styles): TuiLine[] {
+    return lines.map((line) => line.map((span) => ({ text: span.text, style: cardStyle(span.style, styles) })))
+}
+
+/** Wraps plain text to `columns`, each row one span of `style`. */
+function wrapped(source: string, columns: number, style: number): TuiLine[] {
+    const lines: TuiLine[] = []
+    for (const line of source.split("\n")) {
+        if (line === "") lines.push([])
+        else for (const row of wrap(line, Math.max(1, columns))) lines.push([{ text: row, style }])
     }
+    return lines
+}
+
+/** Puts `first` before the first row and `rest` before every other one. */
+function prefixed(lines: TuiLine[], first: TuiLine[number], rest: TuiLine[number]): TuiLine[] {
+    return lines.map((line, index) => [index === 0 ? first : rest, ...line])
 }
 
 export class AppView implements View {
@@ -105,37 +138,45 @@ export class AppView implements View {
         this.deps.redraw()
     }
 
-    private markdownLines(source: string, columns: number, styles: Styles): string[] {
-        if (this.markdown === null) this.markdown = createMarkdown(styles)
-        return this.markdown.lines(source, Math.max(1, columns)).map((line) => line.map((span) => span.text).join(""))
+    private entryLines(entry: Entry, columns: number, styles: Styles, theme: Theme): TuiLine[] {
+        const muted = styles.style(theme.muted)
+        const indent = { text: "  ", style: 0 }
+        switch (entry.kind) {
+            case "card":
+                return entry.result === undefined ? [] : cardLines(renderResult(entry.result, false), styles)
+            case "assistant": {
+                if (this.markdown === null) this.markdown = createMarkdown(styles)
+                const bar = { text: ReplyBar, style: muted }
+                return prefixed(this.markdown.lines(entry.text, Math.max(1, columns - 2)), bar, bar)
+            }
+            case "user": {
+                const marker = { text: PromptMarker, style: styles.style(theme.primary) }
+                return prefixed(wrapped(entry.text, columns - 2, styles.style({ bold: true })), marker, indent)
+            }
+            case "notice":
+                return prefixed(wrapped(entry.text, columns - 2, muted), { text: "· ", style: muted }, indent)
+            case "error": {
+                const destructive = styles.style(theme.destructive)
+                const label = { text: "Error: ", style: destructive }
+                return prefixed(wrapped(entry.text, columns - 7, destructive), label, { text: " ".repeat(7), style: 0 })
+            }
+        }
     }
 
-    private entryLines(entry: Entry, columns: number, styles: Styles): string[] {
-        if (entry.kind === "card" && entry.result !== undefined) {
-            return renderResult(entry.result, false).map((line) => line.map((span) => span.text).join(""))
-        }
-        if (entry.kind === "assistant") return this.markdownLines(entry.text, columns, styles)
-        const lines: string[] = []
-        for (const line of entry.text.split("\n")) {
-            if (line === "") lines.push("")
-            else for (const row of wrap(line, Math.max(1, columns))) lines.push(row)
-        }
-        return lines
-    }
-
-    private transcriptLines(columns: number, styles: Styles): string[] {
-        const lines: string[] = []
+    /**
+     * The transcript as styled rows. A blank row opens each turn and each notice;
+     * cards and replies sit directly under the prompt they answer.
+     */
+    private transcriptLines(columns: number, styles: Styles, theme: Theme): TuiLine[] {
+        const lines: TuiLine[] = []
         for (const entry of this.entries) {
-            const body = this.entryLines(entry, columns, styles)
+            const body = this.entryLines(entry, columns, styles, theme)
             if (body.length === 0) continue
-            lines.push(`${entryLabel(entry)}${body[0]}`)
-            for (const line of body.slice(1)) lines.push(line)
-            lines.push("")
+            const opensBlock = entry.kind === "user" || entry.kind === "notice" || entry.kind === "error"
+            if (opensBlock && lines.length > 0) lines.push([])
+            for (const line of body) lines.push(line)
         }
-        if (this.streaming) {
-            if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop()
-            lines.push("Thinking…")
-        }
+        if (this.streaming) lines.push([{ text: "Thinking…", style: styles.style(theme.muted) }])
         return lines
     }
 
@@ -227,17 +268,15 @@ export class AppView implements View {
         if (frame.focused === "" || frame.focused === "transcript/viewport") frame.focused = "prompt/field"
         text(frame, header.x, header.y, "wxbot", primary, header)
         text(frame, header.x + 6, header.y, `weather assistant ${this.deps.version}`, muted, header)
+        const lines = this.transcriptLines(Math.max(1, body.columns - 1), frame.styles, frame.theme)
         ScrollArea.Root(
             frame,
-            {
-                id: "transcript",
-                label: "Transcript",
-                lines: this.transcriptLines(Math.max(1, body.columns - 1), frame.styles),
-                stickToEnd: true,
-            },
+            { id: "transcript", label: "Transcript", total: lines.length, stickToEnd: true },
             (root) => {
                 this.transcript = root.api
-                ScrollArea.Viewport(root, body, null)
+                ScrollArea.Viewport(root, body, (viewport) => {
+                    drawLines(viewport.frame, viewport.rect, lines, viewport.api.offset())
+                })
             },
         )
         Input.Root(
