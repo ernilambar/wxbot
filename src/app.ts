@@ -179,19 +179,24 @@ export class AppView implements View {
     }
 
     /**
-     * The transcript as styled rows. A blank row opens each turn and each notice;
-     * cards and replies sit directly under the prompt they answer.
+     * The transcript as styled rows. A blank row opens each turn, notice and card,
+     * and sets a card off from what follows; a reply sits directly under its prompt.
      */
     private transcriptLines(columns: number, styles: Styles, theme: Theme): TuiLine[] {
         const lines: TuiLine[] = []
+        let afterCard = false
         for (const entry of this.entries) {
             const body = this.entryLines(entry, columns, styles, theme)
             if (body.length === 0) continue
-            const opensBlock = entry.kind === "user" || entry.kind === "notice" || entry.kind === "error"
+            const opensBlock = entry.kind !== "assistant" || afterCard
             if (opensBlock && lines.length > 0) lines.push([])
             for (const line of body) lines.push(line)
+            afterCard = entry.kind === "card"
         }
-        if (this.streaming) lines.push([{ text: "Thinking…", style: styles.style(theme.muted) }])
+        if (this.streaming) {
+            if (afterCard) lines.push([])
+            lines.push([{ text: "Thinking…", style: styles.style(theme.muted) }])
+        }
         return lines
     }
 

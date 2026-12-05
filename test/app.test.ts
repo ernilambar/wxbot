@@ -287,9 +287,13 @@ test("transcript styles prompts, cards, replies and notices apart", async () => 
     assert.notEqual(app.cell(temperature.x, temperature.y).fg, "default", "card keeps its colors")
     const card = app.find(`${CardBar}`)
     assert.ok(card !== null && app.cell(card.x, card.y).fg !== "default", "card bar is tinted")
+    // A blank row sets the card off from the prompt above and the reply below.
+    assert.equal(card.y, prompt.y + 2, app.screen().join("\n"))
+    assert.equal(app.screen()[prompt.y + 1].trim(), "")
 
     const reply = app.find(`${ReplyBar}Mild and`)
     assert.ok(reply !== null)
+    assert.equal(app.screen()[reply.y - 1].trim(), "", "blank row between card and reply")
     assert.ok(app.cell(reply.x, reply.y).dim, "reply bar is dim")
     const bold = app.find("dry")
     assert.ok(bold !== null && app.cell(bold.x, bold.y).bold, "Markdown bold survives")
