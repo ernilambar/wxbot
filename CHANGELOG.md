@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.3.0 - 2026-12-05
 - Added: Full-screen chat with a scrollable transcript, streamed Markdown replies, and Ctrl+C to cancel a reply
 - Added: Ctrl+P/Ctrl+N recall earlier prompts in the chat
 - Added: Typing / in the chat lists the slash commands to pick from
