@@ -45,7 +45,18 @@ jobs:
 
       - name: Publish release
         run: |
-          npx --yes @nilambar/flatlog get-release-notes "${GITHUB_REF_NAME#v}" > dist/notes.md
-          gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt NOTICES.md --notes-file dist/notes.md
+          version="${GITHUB_REF_NAME#v}"
+          notes="$(npx --yes @nilambar/flatlog@2.1.0 get-release-notes "$version")"
+          [ -n "$notes" ] || { echo "no notes for $version" >&2; exit 1; }
+          # latest-release skips prereleases and drafts; wrong for backports.
+          previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          {
+            printf '%s\n' "$notes"
+            if [ -n "$previous" ] && [ "$previous" != "$GITHUB_REF_NAME" ]; then
+              printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$GITHUB_REF_NAME"
+            fi
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt NOTICES.md --notes-file "$RUNNER_TEMP/release-notes.md"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
