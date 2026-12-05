@@ -87,3 +87,20 @@ test("client retries a transient HTTP error before streaming", async (t) => {
     assert.equal(output, "ok")
     assert.equal(attempts, 2)
 })
+
+test("client reports the cause of a failed connection", async () => {
+    const fetcher = (async () => {
+        throw new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 127.0.0.1:1") })
+    }) as typeof fetch
+    const client = new OpenAIClient({ baseURL: "http://127.0.0.1:1/v1", apiKey: "test", maxRetries: 0, fetcher })
+    await assert.rejects(client.listModels(), { message: "fetch failed: connect ECONNREFUSED 127.0.0.1:1" })
+})
+
+test("client reports a request timeout", async () => {
+    const fetcher = ((_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+        })) as typeof fetch
+    const client = new OpenAIClient({ baseURL: "http://x/v1", apiKey: "test", maxRetries: 0, timeoutMS: 10, fetcher })
+    await assert.rejects(client.listModels(), { message: "backend request timed out" })
+})

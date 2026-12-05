@@ -1,4 +1,4 @@
-// Package render draws weather cards and compact summaries as semantic lines.
+// Draws weather cards and compact summaries as semantic lines.
 import { widthOf } from "tui"
 
 import type { Line, Span, Style } from "./ansi.ts"

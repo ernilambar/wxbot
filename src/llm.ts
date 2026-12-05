@@ -1,4 +1,4 @@
-// Package llm resolves the OpenAI-compatible backend settings.
+// Resolves the OpenAI-compatible backend settings.
 import { EnvAPIKey, EnvBaseURL, EnvModel, EnvMaxRetries, EnvTimeoutMS } from "./config.ts"
 
 export const DefaultTimeoutMS = 30000

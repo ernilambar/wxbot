@@ -4,33 +4,35 @@ Thanks for helping improve wxbot.
 
 ## Setup
 
-Requires [Go](https://go.dev) ≥ 1.27.
+Requires [Node.js](https://nodejs.org) 24 and, for native builds, macOS on Apple Silicon with the Xcode Command Line Tools.
 
 ```sh
 git clone https://github.com/ernilambar/wxbot.git
 cd wxbot
-go mod download
+npm ci
 ```
 
 ## Commands
 
-| Task   | Command                            |
-| ------ | ---------------------------------- |
-| Run    | `go run ./cmd/wxbot`               |
-| Test   | `go test ./...`                    |
-| Lint   | `golangci-lint run`                 |
-| Format | `gofmt -w .`                       |
-| Build  | `go build -o dist/wxbot ./cmd/wxbot` |
+| Task      | Command             |
+| --------- | ------------------- |
+| Run       | `npm run dev`       |
+| Test      | `npm test`          |
+| Typecheck | `npm run typecheck` |
+| Coverage  | `npm run coverage`  |
+| Build     | `npm run build`     |
 
 ## Quality gate
 
 Run these in order before opening a pull request; all must exit 0:
 
 ```sh
-go mod verify && test -z "$(gofmt -l .)" && go vet ./... && golangci-lint run && go test -race ./...
+npm ci && npm run typecheck && npm test && npm run coverage && npm run build
 ```
 
-CI runs formatting, vet, lint and tests on every push and pull request to `main`.
+`npm run coverage` fails if any code would run on untyped dynamic slots; validate
+parsed JSON before casting it. CI runs the same checks on every push and pull
+request to `main`.
 
 ## Manual testing
 
@@ -41,14 +43,15 @@ ollama pull qwen3
 export WXBOT_AI_BASE_URL="http://localhost:11434/v1"
 export WXBOT_AI_API_KEY="not-needed"
 export WXBOT_AI_MODEL="qwen3"
-go run ./cmd/wxbot
+npm run dev
 ```
 
-Check your backend setup at any time with `go run ./cmd/wxbot status`.
+Check your backend setup at any time with `npm run dev -- status`.
 
 ## Code guidelines
 
-- Standard Go layout: `cmd/wxbot` is the entry point, packages live under `internal/`.
+- `src/main.ts` is the entry point; modules live under `src/`, tests under `test/`.
+- Do not use `Intl` or locale-dependent APIs: the native runtime has no ICU.
 - Reuse existing patterns rather than adding a second convention.
 - Keep edits surgical: preserve comments and doc comments.
 - Never hardcode secrets; read configuration from environment variables.
@@ -58,7 +61,7 @@ Check your backend setup at any time with `go run ./cmd/wxbot status`.
 
 - Keep commits focused, with a plain imperative subject (e.g. `Add status command`). No conventional-commit prefixes.
 - Describe what changed and why in the pull request; link related issues.
-- Update `CHANGELOG.md` for user-visible changes.
+- Add a changelog entry for user-visible changes with `npx @nilambar/flatlog bullet "Added: ..."`.
 
 ## License
 

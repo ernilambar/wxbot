@@ -1,4 +1,4 @@
-// Package openai implements the small OpenAI-compatible client wxbot needs:
+// Implements the small OpenAI-compatible client wxbot needs:
 // streamed chat completions, non-streamed completion, and model listing.
 import { EnvBaseURL } from "./config.ts"
 import { apiKeyFor, maxRetries, timeoutMS } from "./llm.ts"
@@ -56,6 +56,14 @@ function backoff(attempt: number): number {
 
 function retryable(status: number): boolean {
     return status === 408 || status === 409 || status === 429 || status >= 500
+}
+
+// requestError keeps the cause fetch hides behind "fetch failed" (e.g. ECONNREFUSED).
+function requestError(error: unknown, timedOut: boolean): Error {
+    if (timedOut) return new Error("backend request timed out")
+    if (!(error instanceof Error)) return new Error(String(error))
+    const cause = error.cause
+    return cause instanceof Error ? new Error(`${error.message}: ${cause.message}`) : error
 }
 
 function normalizeChunk(value: unknown): ChatChunk {
@@ -211,7 +219,8 @@ export class OpenAIClient {
                 response = await this.fetcher(`${this.baseURL}${path}`, { ...init, signal: controller.signal })
             } catch (error) {
                 cleanup()
-                if (signal?.aborted || attempt >= this.retries) throw error
+                if (signal?.aborted) throw error
+                if (attempt >= this.retries) throw requestError(error, controller.signal.aborted)
                 await sleep(backoff(attempt))
                 attempt++
                 continue

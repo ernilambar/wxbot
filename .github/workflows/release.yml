@@ -9,28 +9,43 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          go-version-file: go.mod
-          cache: true
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check changelog matches the tag
+        run: npx --yes @nilambar/flatlog validate "${GITHUB_REF_NAME#v}"
 
       - name: Test
-        run: go test -race ./...
+        run: npm test
 
-      - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v7
-        with:
-          distribution: goreleaser
-          version: latest
-          args: release --clean
+      - name: Static coverage
+        run: npm run coverage
+
+      # Raw binary, not an archive: the README curl URL and the Homebrew
+      # formula depend on the name wxbot-darwin-arm64.
+      - name: Build
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          npm run build -- --strip --define="process.env.WXBOT_VERSION=\"${version}\""
+          test "$(dist/wxbot --version)" = "${version}"
+          mv dist/wxbot dist/wxbot-darwin-arm64
+          (cd dist && shasum -a 256 wxbot-darwin-arm64 > checksums.txt)
+
+      - name: Publish release
+        run: |
+          npx --yes @nilambar/flatlog get-release-notes "${GITHUB_REF_NAME#v}" > dist/notes.md
+          gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt NOTICES.md --notes-file dist/notes.md
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

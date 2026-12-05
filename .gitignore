@@ -41,5 +41,4 @@ node_modules/
 /build/
 /deploy/
 /dist/
-/vendor/
 /wxbot
