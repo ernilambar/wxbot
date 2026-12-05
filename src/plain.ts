@@ -54,6 +54,8 @@ export interface Options {
 export class OutputWriter {
     private readonly out: Output
     private last = ""
+    /** A card was just written: the next text starts after a blank line. */
+    private gap = false
 
     constructor(out: Output) {
         this.out = out
@@ -61,6 +63,10 @@ export class OutputWriter {
 
     writeText(text: string): void {
         if (text === "") return
+        if (this.gap) {
+            this.gap = false
+            text = `\n${text}`
+        }
         this.out.write(text)
         this.last = text[text.length - 1]
     }
@@ -77,6 +83,13 @@ export class OutputWriter {
         const trimmed = text.replace(/\n+$/, "")
         this.writeText(`${this.midLine() ? "\n" : ""}${trimmed}\n`)
     }
+
+    /** Writes a block set off by a blank line before and after it. */
+    card(text: string): void {
+        if (this.last !== "") this.writeText(this.midLine() ? "\n\n" : "\n")
+        this.block(text)
+        this.gap = true
+    }
 }
 
 function resultText(result: Result, compact: boolean, color: boolean): string {
@@ -91,7 +104,7 @@ export async function runPrint(options: Options, prompt: string): Promise<void> 
             writer.writeText(text)
         },
         onToolResult: (_name, result) => {
-            writer.block(resultText(result, false, options.colorOut))
+            writer.card(resultText(result, false, options.colorOut))
         },
     }
     await options.chat.askStream(prompt, events)

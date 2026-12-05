@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import { createTestApp } from "tui"
 
-import { AppView, PromptMarker, RedrawIntervalMS, ReplyBar, SpinnerIntervalMS, type ViewDeps } from "../src/app.ts"
+import { AppView, CardBar, PromptMarker, RedrawIntervalMS, ReplyBar, SpinnerIntervalMS, type ViewDeps } from "../src/app.ts"
 import type { AssistantEvents } from "../src/assistant.ts"
 import type { Chat } from "../src/chat.ts"
 import { Imperial, Metric } from "../src/units.ts"
@@ -285,6 +285,8 @@ test("transcript styles prompts, cards, replies and notices apart", async () => 
     const temperature = app.find("21.5°")
     assert.ok(temperature !== null)
     assert.notEqual(app.cell(temperature.x, temperature.y).fg, "default", "card keeps its colors")
+    const card = app.find(`${CardBar}`)
+    assert.ok(card !== null && app.cell(card.x, card.y).fg !== "default", "card bar is tinted")
 
     const reply = app.find(`${ReplyBar}Mild and`)
     assert.ok(reply !== null)

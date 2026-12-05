@@ -25,7 +25,7 @@ import type { Chat } from "./chat.ts"
 import { findCommand, helpText, matchCommands } from "./help.ts"
 import { renderResult } from "./render.ts"
 import { Imperial, Metric } from "./units.ts"
-import type { Result } from "./weather.ts"
+import { isWeatherError, type Result } from "./weather.ts"
 
 export interface ViewDeps {
     chat: Chat
@@ -81,14 +81,16 @@ const PALETTE: Record<ColorName, StyleInput["fg"]> = {
 export const PromptMarker = "› "
 /** Runs down the left of an assistant reply. */
 export const ReplyBar = "│ "
+/** Runs down the left of a weather card, tinted to set it apart from replies. */
+export const CardBar = "▌ "
 
 function cardStyle(style: CardStyle | undefined, styles: Styles): number {
     if (style === undefined) return 0
-    const input: StyleInput = {}
-    if (style.fg !== undefined) input.fg = PALETTE[style.fg]
-    if (style.bold === true) input.bold = true
-    if (style.dim === true) input.dim = true
-    return styles.style(input)
+    return styles.style({
+        fg: style.fg === undefined ? undefined : PALETTE[style.fg],
+        bold: style.bold === true ? true : undefined,
+        dim: style.dim === true ? true : undefined,
+    })
 }
 
 function cardLines(lines: CardLine[], styles: Styles): TuiLine[] {
@@ -151,8 +153,12 @@ export class AppView implements View {
         const muted = styles.style(theme.muted)
         const indent = { text: "  ", style: 0 }
         switch (entry.kind) {
-            case "card":
-                return entry.result === undefined ? [] : cardLines(renderResult(entry.result, false), styles)
+            case "card": {
+                if (entry.result === undefined) return []
+                const tint = isWeatherError(entry.result) ? theme.destructive : theme.primary
+                const bar = { text: CardBar, style: styles.style(tint) }
+                return prefixed(cardLines(renderResult(entry.result, false), styles), bar, bar)
+            }
             case "assistant": {
                 if (this.markdown === null) this.markdown = createMarkdown(styles)
                 const bar = { text: ReplyBar, style: muted }
@@ -297,7 +303,7 @@ export class AppView implements View {
             frame,
             { id: "transcript", label: "Transcript", total: lines.length, stickToEnd: true },
             (root) => {
-                this.transcript = root.api
+                this.transcript = { scroll: (key) => root.api.scroll(key) }
                 ScrollArea.Viewport(root, body, (viewport) => {
                     drawLines(viewport.frame, viewport.rect, lines, viewport.api.offset())
                 })
@@ -333,7 +339,7 @@ export class AppView implements View {
                 },
             },
             (root) => {
-                this.prompt = root.api
+                this.prompt = { setValue: (value) => root.api.setValue(value) }
                 Input.Field(root, input)
             },
         )

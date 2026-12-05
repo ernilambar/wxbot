@@ -117,7 +117,7 @@ test("temperature colour bands", () => {
 
 test("current card", () => {
     const out = strip(currentCard(sampleCurrent()))
-    for (const want of ["Tokyo", "⛅", "feels like", "Humidity 60%", "gusts", "🌅", "🌇"]) {
+    for (const want of ["Tokyo", "⛅", "feels like", "Humidity 60%", "gusts", "Sunrise", "04:30", "Sunset", "18:15"]) {
         assert.ok(out.includes(want), `missing ${want}\n${out}`)
     }
 })
@@ -136,7 +136,7 @@ test("current card imperial", () => {
     const out = strip(currentCard(current))
     assert.ok(out.includes("68°F"))
     assert.ok(out.includes("66°F"))
-    assert.ok(out.includes("Precipitation 0.2 in"))
+    assert.ok(out.includes("Precip   0.2 in"))
     assert.ok(out.includes("12.3 mph"))
 })
 
@@ -202,11 +202,19 @@ test("date and time formatting", () => {
     assert.equal(formatTime("2026-12-03T06:33:00Z"), "06:33")
 })
 
-test("box width matches content", () => {
-    const lines = renderResult({ ...sampleCurrent(), city: "☀️ Clear" }, false)
-    const width = widthOf(plainLine(lines[0]))
-    for (const line of lines.slice(1, -1)) {
-        assert.ok(widthOf(plainLine(line)) <= width)
+test("cards have no frame and align their fields", () => {
+    const lines = renderResult(sampleCurrent(), false)
+    assert.ok(!linesText(lines).includes("─"))
+    const fields = lines.slice(2).map(plainLine)
+    const column = fields[0].indexOf("Wind")
+    assert.ok(column > 0)
+    for (const want of ["Clouds", "UV", "Sunset"]) {
+        assert.ok(fields.some((row) => row.indexOf(want) === column), `${want} not aligned\n${fields.join("\n")}`)
     }
-    assert.equal(widthOf(plainLine(lines[lines.length - 1])), width)
+    const label = lines[2][0]
+    assert.equal(label.style?.dim, true)
+    assert.equal(lines[2].find((span) => span.text === "60%")?.style?.bold, true)
+
+    const days = forecastCard(sampleForecast()).slice(3).map(plainLine)
+    assert.equal(widthOf(days[0].slice(0, days[0].indexOf("L "))), widthOf(days[1].slice(0, days[1].indexOf("L "))))
 })

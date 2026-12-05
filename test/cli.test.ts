@@ -160,3 +160,13 @@ test("writer blocks", () => {
     assert.equal(out.text, "text\ncard\n")
     assert.equal(writer.midLine(), false)
 })
+
+test("writer sets cards off with blank lines", () => {
+    const out = new BufferOutput()
+    const writer = new OutputWriter(out)
+    writer.card("first")
+    writer.writeText("text")
+    writer.card("second")
+    writer.ensureNewline()
+    assert.equal(out.text, "first\n\ntext\n\nsecond\n")
+})

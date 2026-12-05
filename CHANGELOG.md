@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Changed: Weather cards use a tinted left bar and aligned label/value columns instead of horizontal rules
+
 ## 0.3.1 - 2026-12-05
 - Changed: List similar place names when a location is not found
 - Fixed: Ask which place is meant when a name matches places in several countries, instead of picking the first

@@ -174,16 +174,39 @@ function lineWidth(line: Line): number {
     return width
 }
 
-function box(rows: Line[]): Line[] {
-    let width = 0
-    for (const row of rows) width = Math.max(width, lineWidth(row) + 2)
-    const bar: Line = [{ text: "─".repeat(width) }]
-    const lines: Line[] = [bar]
+const LABEL: Style = { dim: true }
+const VALUE: Style = { bold: true }
+
+/** Lays cells out in aligned columns; `gaps[i]` spaces follow column i. */
+function columns(rows: Line[][], gaps: number[]): Line[] {
+    const widths: number[] = []
     for (const row of rows) {
-        lines.push([{ text: "  " }, ...row])
+        row.forEach((cell, index) => {
+            widths[index] = Math.max(widths[index] ?? 0, lineWidth(cell))
+        })
     }
-    lines.push(bar)
-    return lines
+    return rows.map((row) => {
+        const line: Line = []
+        row.forEach((cell, index) => {
+            line.push(...cell)
+            if (index === row.length - 1) return
+            line.push({ text: " ".repeat(widths[index] - lineWidth(cell) + (gaps[index] ?? 1)) })
+        })
+        return line
+    })
+}
+
+/** Pairs label/value fields two to a row. */
+function fieldGrid(fields: [string, string][]): Line[] {
+    const rows: Line[][] = []
+    for (let index = 0; index < fields.length; index += 2) {
+        const row: Line[] = []
+        for (const [label, value] of fields.slice(index, index + 2)) {
+            row.push([{ text: label, style: LABEL }], [{ text: value, style: VALUE }])
+        }
+        rows.push(row)
+    }
+    return columns(rows, [1, 4, 1])
 }
 
 function dayCode(code: number | null): number {
@@ -199,12 +222,15 @@ export function currentCard(current: Current): Line[] {
     const title: Line = [
         { text: `${icon} ` },
         { text: current.city, style: { bold: true } },
-        { text: ` — ${WMO_LABELS[dayCode(current.weather_code)] ?? "Unknown"}` },
+        { text: ` · ${WMO_LABELS[dayCode(current.weather_code)] ?? "Unknown"}` },
     ]
 
-    const temperature: Line = [...temperatureSpans(current.temperature, current.units)]
+    const temperature: Line = temperatureSpans(current.temperature, current.units)
+    for (let index = 0; index < temperature.length; index++) {
+        temperature[index] = { text: temperature[index].text, style: { ...temperature[index].style, bold: true } }
+    }
     if (current.apparent_temperature !== null) {
-        temperature.push({ text: ` (feels like ${temperatureLabel(current.apparent_temperature, current.units)})` })
+        temperature.push({ text: `  feels like ${temperatureLabel(current.apparent_temperature, current.units)}`, style: LABEL })
     }
 
     let wind = windLabel(current.wind_speed, current.units)
@@ -212,28 +238,26 @@ export function currentCard(current: Current): Line[] {
         wind += ` (gusts ${windLabel(current.wind_gusts, current.units)})`
     }
     const humidity = current.humidity_pct === null ? "—" : formatNumber(current.humidity_pct)
-    const rows: Line[] = [
-        title,
-        temperature,
-        [{ text: `Humidity ${humidity}% · Wind ${wind}` }],
+    const fields: [string, string][] = [
+        ["Humidity", `${humidity}%`],
+        ["Wind", wind],
     ]
-
     if (current.precipitation !== null) {
-        rows.push([{ text: `Precipitation ${precipitationLabel(current.precipitation, current.units)}` }])
+        fields.push(["Precip", precipitationLabel(current.precipitation, current.units)])
     }
     if (current.cloud_cover_pct !== null) {
-        rows.push([{ text: `Cloud cover ${formatNumber(current.cloud_cover_pct)}%` }])
+        fields.push(["Clouds", `${formatNumber(current.cloud_cover_pct)}%`])
     }
     if (current.pressure_hpa !== null) {
-        rows.push([{ text: `Pressure ${formatNumber(current.pressure_hpa)} hPa` }])
+        fields.push(["Pressure", `${formatNumber(current.pressure_hpa)} hPa`])
     }
     if (current.uv_index !== null) {
-        rows.push([{ text: `UV ${uvLabel(current.uv_index)}` }])
+        fields.push(["UV", uvLabel(current.uv_index)])
     }
     if (current.sunrise !== undefined || current.sunset !== undefined) {
-        rows.push([{ text: `🌅 ${formatTime(current.sunrise ?? "")}  🌇 ${formatTime(current.sunset ?? "")}` }])
+        fields.push(["Sunrise", formatTime(current.sunrise ?? "")], ["Sunset", formatTime(current.sunset ?? "")])
     }
-    return box(rows)
+    return [title, temperature, ...fieldGrid(fields)]
 }
 
 export function currentCompact(current: Current): Line {
@@ -254,10 +278,10 @@ export function forecastCard(forecast: Forecast): Line[] {
     const rows: Line[] = [
         [
             { text: forecast.city, style: { bold: true } },
-            { text: ` — ${forecast.forecast.length}-day forecast` },
+            { text: ` · ${forecast.forecast.length}-day forecast` },
         ],
         [
-            { text: "Temps   " },
+            { text: "Temps   ", style: LABEL },
             { text: sparkline(low), style: { dim: true } },
             { text: " ".repeat(Math.max(0, 10 - low.length)) },
             { text: sparkline(high), style: { dim: true } },
@@ -265,23 +289,24 @@ export function forecastCard(forecast: Forecast): Line[] {
         [],
     ]
 
+    const days: Line[][] = []
     for (const day of forecast.forecast) {
         const icon = wmoIcon(dayCode(day.weather_code), 1)
-        const line: Line = [
-            { text: `${icon} ${formatDate(day.date)}  H ` },
-            ...temperatureSpans(day.high, forecast.units),
-            { text: " · L " },
-            ...temperatureSpans(day.low, forecast.units),
+        const cells: Line[] = [
+            [{ text: `${icon} ${formatDate(day.date)}` }],
+            [{ text: "H ", style: LABEL }, ...temperatureSpans(day.high, forecast.units)],
+            [{ text: "L ", style: LABEL }, ...temperatureSpans(day.low, forecast.units)],
         ]
         if (day.rain_chance_pct !== null) {
-            line.push({ text: ` · 🌧️ ${formatNumber(day.rain_chance_pct)}%` })
+            cells.push([{ text: `🌧️ ${formatNumber(day.rain_chance_pct)}%` }])
         }
         if (day.wind_speed !== null) {
-            line.push({ text: ` · 💨 ${windLabel(day.wind_speed, forecast.units)}` })
+            cells.push([{ text: `💨 ${windLabel(day.wind_speed, forecast.units)}` }])
         }
-        rows.push(line)
+        days.push(cells)
     }
-    return box(rows)
+    rows.push(...columns(days, [3, 2, 3, 3]))
+    return rows
 }
 
 export function forecastCompact(forecast: Forecast): Line {
@@ -298,10 +323,7 @@ export function forecastCompact(forecast: Forecast): Line {
 }
 
 export function errorLines(error: { error: string }, full: boolean): Line[] {
-    if (full) {
-        return box([[{ text: `⚠️  ${error.error}`, style: { fg: "red" } }]])
-    }
-    return [[{ text: `⚠️  ${error.error}`, style: { dim: true } }]]
+    return [[{ text: `⚠️  ${error.error}`, style: full ? { fg: "red" } : { dim: true } }]]
 }
 
 export function renderResult(result: Result, compact: boolean): Line[] {
