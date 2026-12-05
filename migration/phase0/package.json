@@ -1,0 +1,27 @@
+{
+  "name": "wxbot-phase0-spike",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Phase 0 toolchain spike for the wxbot tui migration",
+  "scripts": {
+    "dev": "node src/main.ts",
+    "selftest": "node src/main.ts --selftest",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "coverage": "scriptc coverage src/main.ts",
+    "build": "scriptc build src/main.ts -o dist/wxbot-spike"
+  },
+  "dependencies": {
+    "smol-toml": "1.9.1",
+    "tui": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "scriptc": "0.5.0",
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "scriptc@0.5.0": true
+  }
+}
