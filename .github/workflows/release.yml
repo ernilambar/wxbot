@@ -35,7 +35,7 @@ jobs:
       - name: Build
         run: |
           version="${GITHUB_REF_NAME#v}"
-          npm run build -- --strip --no-keep-llvm --define="process.env.WXBOT_VERSION=\"${version}\""
+          npm run build -- --strip --define="process.env.WXBOT_VERSION=\"${version}\""
           test "$(dist/wxbot --version)" = "${version}"
           mv dist/wxbot dist/wxbot-darwin-arm64
           (cd dist && shasum -a 256 wxbot-darwin-arm64 > checksums.txt)

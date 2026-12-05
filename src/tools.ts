@@ -1,4 +1,4 @@
-// Package tools defines the OpenAI tool schemas the weather assistant exposes.
+// Defines the OpenAI tool schemas the weather assistant exposes.
 export const ToolCurrent = "getCurrentWeather"
 export const ToolForecast = "getForecast"
 

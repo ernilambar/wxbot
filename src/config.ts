@@ -1,4 +1,4 @@
-// Package config resolves wxbot settings from the TOML config file and the
+// Resolves wxbot settings from the TOML config file and the
 // environment. Precedence: CLI flag > environment variable > config file >
 // default.
 import { readFileSync } from "node:fs"

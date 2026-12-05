@@ -1,4 +1,4 @@
-// Command wxbot is the AI weather assistant CLI.
+// Entry point for the AI weather assistant CLI.
 import { readFileSync } from "node:fs"
 import { createInterface, type Interface } from "node:readline"
 import { runApp } from "tui"

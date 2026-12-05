@@ -1,4 +1,4 @@
-// Package openai implements the small OpenAI-compatible client wxbot needs:
+// Implements the small OpenAI-compatible client wxbot needs:
 // streamed chat completions, non-streamed completion, and model listing.
 import { EnvBaseURL } from "./config.ts"
 import { apiKeyFor, maxRetries, timeoutMS } from "./llm.ts"

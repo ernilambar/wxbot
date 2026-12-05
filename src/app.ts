@@ -1,4 +1,4 @@
-// Package app is the interactive TUI: a header, a scrollable transcript, an
+// The interactive TUI: a header, a scrollable transcript, an
 // input line and a status row, with slash commands and cancellation.
 import {
     Input,

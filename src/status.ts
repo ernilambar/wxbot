@@ -1,4 +1,4 @@
-// Package status implements `wxbot status`: configuration summary plus a
+// Implements `wxbot status`: configuration summary plus a
 // backend probe.
 import { paint } from "./ansi.ts"
 import { EnvAPIKey, EnvBaseURL, EnvModel, type Settings } from "./config.ts"

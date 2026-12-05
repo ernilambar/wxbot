@@ -1,4 +1,4 @@
-// Package weather fetches current conditions and forecasts from Open-Meteo.
+// Fetches current conditions and forecasts from Open-Meteo.
 import { Imperial, type Units } from "./units.ts"
 
 export const GeocodeURL = "https://geocoding-api.open-meteo.com/v1/search"

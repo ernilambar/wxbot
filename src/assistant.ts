@@ -1,4 +1,4 @@
-// Package assistant runs the conversation: streamed completions, tool calls and
+// Runs the conversation: streamed completions, tool calls and
 // history trimming.
 import { OpenAIClient, type ChatMessage, type ToolCallDelta } from "./openai.ts"
 import { ToolCurrent, ToolForecast, weatherTools } from "./tools.ts"
