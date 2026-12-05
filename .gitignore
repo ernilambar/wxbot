@@ -37,6 +37,7 @@ Thumbs.db
 *~
 
 # Project folders
+node_modules/
 /build/
 /deploy/
 /dist/
