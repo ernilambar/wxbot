@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.3.2 - 2026-12-07
 - Changed: Show a tool pill while weather loads, tint forecast sparklines and rebalance temperature colors
 
 ## 0.3.1 - 2026-12-05
