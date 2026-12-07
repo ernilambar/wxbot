@@ -24,6 +24,7 @@ import type { AssistantEvents } from "./assistant.ts"
 import type { Chat } from "./chat.ts"
 import { findCommand, helpText, matchCommands } from "./help.ts"
 import { renderResult } from "./render.ts"
+import { ToolCurrent } from "./tools.ts"
 import { Imperial, Metric } from "./units.ts"
 import { isWeatherError, type Result } from "./weather.ts"
 
@@ -59,12 +60,14 @@ const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", 
 
 const SCROLL_KEYS: Record<string, true> = { up: true, down: true, pageup: true, pagedown: true, home: true, end: true }
 
-type EntryKind = "user" | "assistant" | "card" | "notice" | "error"
+type EntryKind = "user" | "assistant" | "tool" | "card" | "notice" | "error"
 
 interface Entry {
     kind: EntryKind
     text: string
     result?: Result
+    /** A tool entry's state: running until its result arrives. */
+    status?: "running" | "done" | "failed"
 }
 
 const PALETTE: Record<ColorName, StyleInput["fg"]> = {
@@ -83,6 +86,11 @@ export const PromptMarker = "› "
 export const ReplyBar = "│ "
 /** Runs down the left of a weather card, tinted to set it apart from replies. */
 export const CardBar = "▌ "
+
+/** What a tool pill calls each tool. */
+function toolLabel(name: string): string {
+    return name === ToolCurrent ? "current weather" : "forecast"
+}
 
 function cardStyle(style: CardStyle | undefined, styles: Styles): number {
     if (style === undefined) return 0
@@ -155,9 +163,17 @@ export class AppView implements View {
         switch (entry.kind) {
             case "card": {
                 if (entry.result === undefined) return []
-                const tint = isWeatherError(entry.result) ? theme.destructive : theme.primary
+                const tint = isWeatherError(entry.result) ? theme.destructive : { fg: PALETTE.blue }
                 const bar = { text: CardBar, style: styles.style(tint) }
                 return prefixed(cardLines(renderResult(entry.result, false), styles), bar, bar)
+            }
+            case "tool": {
+                if (entry.status === "running") {
+                    return [[{ text: `${SPINNER[this.spinnerFrame]} Fetching ${entry.text}`, style: muted }]]
+                }
+                const failed = entry.status === "failed"
+                const mark = { text: failed ? "✗ " : "✓ ", style: styles.style(failed ? theme.destructive : theme.success) }
+                return [[mark, { text: entry.text, style: muted }]]
             }
             case "assistant": {
                 if (this.markdown === null) this.markdown = createMarkdown(styles)
@@ -180,22 +196,26 @@ export class AppView implements View {
 
     /**
      * The transcript as styled rows. A blank row opens each turn, notice and card,
-     * and sets a card off from what follows; a reply sits directly under its prompt.
+     * and sets a card off from what follows; a reply sits directly under its prompt,
+     * and a card directly under its tool pill.
      */
     private transcriptLines(columns: number, styles: Styles, theme: Theme): TuiLine[] {
         const lines: TuiLine[] = []
         let afterCard = false
+        let afterTool = false
         for (const entry of this.entries) {
             const body = this.entryLines(entry, columns, styles, theme)
             if (body.length === 0) continue
-            const opensBlock = entry.kind !== "assistant" || afterCard
+            const opensBlock = entry.kind === "card" ? !afterTool : entry.kind !== "assistant" || afterCard
             if (opensBlock && lines.length > 0) lines.push([])
             for (const line of body) lines.push(line)
             afterCard = entry.kind === "card"
+            afterTool = entry.kind === "tool"
         }
-        if (this.streaming) {
+        const last = this.entries[this.entries.length - 1]
+        if (this.streaming && last?.status !== "running") {
             if (afterCard) lines.push([])
-            lines.push([{ text: "Thinking…", style: styles.style(theme.muted) }])
+            lines.push([{ text: `${SPINNER[this.spinnerFrame]} Thinking…`, style: styles.style(theme.muted) }])
         }
         return lines
     }
@@ -245,6 +265,7 @@ export class AppView implements View {
         }, SpinnerIntervalMS)
         const signal = this.controller.signal
         let reply: Entry | null = null
+        let tool: Entry | null = null
         const events: AssistantEvents = {
             onDelta: (chunk) => {
                 if (reply === null) {
@@ -254,7 +275,16 @@ export class AppView implements View {
                 reply.text += chunk
                 this.requestRedraw()
             },
+            onToolCall: (name, city) => {
+                tool = { kind: "tool", text: `${toolLabel(name)} · ${city}`, status: "running" }
+                this.entries.push(tool)
+                this.requestRedraw(true)
+            },
             onToolResult: (_name, result) => {
+                if (tool !== null) {
+                    tool.status = isWeatherError(result) ? "failed" : "done"
+                    tool = null
+                }
                 this.entries.push({ kind: "card", text: "", result })
                 this.requestRedraw()
             },
@@ -269,6 +299,7 @@ export class AppView implements View {
                 this.entries.push({ kind: "error", text: message })
             }
         } finally {
+            if (tool !== null) (tool as Entry).status = "failed"
             clearInterval(spinner)
             this.streaming = false
             this.controller = null
@@ -301,7 +332,7 @@ export class AppView implements View {
         const muted = frame.styles.style(frame.theme.muted)
         // The prompt keeps the keys: the transcript is scrolled from `keys`.
         if (frame.focused === "" || frame.focused === "transcript/viewport") frame.focused = "prompt/field"
-        text(frame, header.x, header.y, "wxbot", primary, header)
+        text(frame, header.x, header.y, "wxbot", frame.styles.style({ bold: true }), header)
         text(frame, header.x + 6, header.y, `weather assistant ${this.deps.version}`, muted, header)
         const lines = this.transcriptLines(Math.max(1, body.columns - 1), frame.styles, frame.theme)
         ScrollArea.Root(

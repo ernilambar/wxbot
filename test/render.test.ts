@@ -16,6 +16,7 @@ import {
     formatTime,
     renderResult,
     sparkline,
+    temperatureSparkline,
     wmoIcon,
 } from "../src/render.ts"
 import { Imperial, Metric } from "../src/units.ts"
@@ -108,9 +109,21 @@ test("sparkline", () => {
     assert.equal(sparkline([]), "")
 })
 
+test("temperature sparkline tints each glyph", () => {
+    const spans = temperatureSparkline([-5, 5, Number.NaN, 35], Metric)
+    assert.deepEqual(
+        spans.map((span) => span.style),
+        [{ fg: "blue" }, { fg: "cyan" }, { dim: true }, { fg: "red" }],
+    )
+    assert.equal(plainLine(spans), sparkline([-5, 5, Number.NaN, 35]))
+    assert.equal(temperatureSparkline([95], Imperial)[0].style?.fg, "red")
+})
+
 test("temperature colour bands", () => {
     assert.equal(serializeLine([colorTemperature(-15, Metric)], true), "\x1b[34m-15°\x1b[0m")
-    assert.equal(serializeLine([colorTemperature(25, Metric)], true), "\x1b[35m25°\x1b[0m")
+    assert.equal(serializeLine([colorTemperature(0, Metric)], true), "\x1b[34m0°\x1b[0m")
+    assert.equal(serializeLine([colorTemperature(15, Metric)], true), "\x1b[32m15°\x1b[0m")
+    assert.equal(serializeLine([colorTemperature(25, Metric)], true), "\x1b[33m25°\x1b[0m")
     assert.equal(serializeLine([colorTemperature(35, Metric)], true), "\x1b[31m35°\x1b[0m")
     assert.equal(plainLine([colorTemperature(95, Imperial)]), "95°")
 })

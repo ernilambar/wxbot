@@ -101,17 +101,30 @@ export function sparkline(values: number[]): string {
 }
 
 function temperatureStyle(celsius: number): Style {
-    if (celsius <= -10) return { fg: "blue" }
-    if (celsius < 0) return { fg: "cyan" }
-    if (celsius < 10) return { fg: "green" }
-    if (celsius < 20) return { fg: "yellow" }
-    if (celsius < 30) return { fg: "magenta" }
+    if (celsius <= 0) return { fg: "blue" }
+    if (celsius < 10) return { fg: "cyan" }
+    if (celsius < 20) return { fg: "green" }
+    if (celsius < 28) return { fg: "yellow" }
     return { fg: "red" }
 }
 
+function toCelsius(temperature: number, units: Units): number {
+    return units === Imperial ? ((temperature - 32) * 5) / 9 : temperature
+}
+
 export function colorTemperature(temperature: number, units: Units): Span {
-    const celsius = units === Imperial ? ((temperature - 32) * 5) / 9 : temperature
-    return { text: `${formatValue(temperature)}°`, style: temperatureStyle(celsius) }
+    return { text: `${formatValue(temperature)}°`, style: temperatureStyle(toCelsius(temperature, units)) }
+}
+
+/** A sparkline with each glyph tinted by the temperature it stands for. */
+export function temperatureSparkline(values: number[], units: Units): Span[] {
+    const spans: Span[] = []
+    Array.from(sparkline(values)).forEach((glyph, index) => {
+        const value = values[index]
+        const style: Style = Number.isFinite(value) ? temperatureStyle(toCelsius(value, units)) : { dim: true }
+        spans.push({ text: glyph, style })
+    })
+    return spans
 }
 
 export function formatNumber(value: number | null): string {
@@ -282,9 +295,9 @@ export function forecastCard(forecast: Forecast): Line[] {
         ],
         [
             { text: "Temps   ", style: LABEL },
-            { text: sparkline(low), style: { dim: true } },
+            ...temperatureSparkline(low, forecast.units),
             { text: " ".repeat(Math.max(0, 10 - low.length)) },
-            { text: sparkline(high), style: { dim: true } },
+            ...temperatureSparkline(high, forecast.units),
         ],
         [],
     ]
