@@ -302,6 +302,40 @@ test("transcript styles prompts, cards, replies and notices apart", async () => 
     assert.ok(notice !== null && app.cell(notice.x + 2, notice.y).dim, "notice is dim")
 })
 
+test("tool calls show a pill above their card", async () => {
+    const release = Promise.withResolvers<void>()
+    const { app } = harness({
+        columns: 70,
+        reply: async (events) => {
+            events.onToolCall?.("getForecast", "Tokyo")
+            await release.promise
+            events.onToolResult?.("getForecast", { error: "no such city" })
+            events.onToolCall?.("getCurrentWeather", "Tokyo")
+            events.onToolResult?.("getCurrentWeather", current)
+            return ""
+        },
+    })
+    app.type("weather in Tokyo")
+    app.press("enter")
+    await new Promise((resolve) => setImmediate(resolve))
+    app.settle()
+    assert.ok(app.find("Fetching forecast · Tokyo") !== null, screenText(app))
+    assert.equal(app.find("Thinking…"), null, "no second spinner while a tool runs")
+
+    release.resolve()
+    await new Promise((resolve) => setImmediate(resolve))
+    app.settle()
+    const failed = app.find("✗ forecast · Tokyo")
+    assert.ok(failed !== null, screenText(app))
+    assert.equal(app.cell(failed.x, failed.y).fg, 1)
+    const done = app.find("✓ current weather · Tokyo")
+    assert.ok(done !== null, screenText(app))
+    assert.equal(app.cell(done.x, done.y).fg, 2)
+    const card = app.find("21.5°")
+    assert.ok(card !== null && card.y === done.y + 2, screenText(app))
+    assert.equal(app.cell(0, done.y + 1).fg, 4, "card bar is blue, not the primary color")
+})
+
 test("input box and footer show idle and streaming states", async () => {
     const { app } = harness({
         reply: (_events, signal) => {

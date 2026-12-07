@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Changed: Show a tool pill while weather loads, tint forecast sparklines and rebalance temperature colors
+
 ## 0.3.1 - 2026-12-05
 - Changed: Weather cards use a tinted left bar, aligned columns and blank rows around them instead of horizontal rules
 - Changed: List similar place names when a location is not found

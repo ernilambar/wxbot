@@ -17,6 +17,8 @@ export const MaxConversationTurns = 10
 
 export interface AssistantEvents {
     onDelta?: (text: string) => void
+    /** A tool call is about to run, for the city the model asked about. */
+    onToolCall?: (name: string, city: string) => void
     onToolResult?: (name: string, result: Result) => void
 }
 
@@ -113,8 +115,10 @@ export class Assistant {
         // from the model.
         let result: Result
         if (call.name === ToolCurrent) {
+            events.onToolCall?.(call.name, city)
             result = await this.weather.currentConditions(city, this.units)
         } else if (call.name === ToolForecast) {
+            events.onToolCall?.(call.name, city)
             result = await this.weather.dailyForecast(city, normalizeDays(args.days), this.units)
         } else {
             throw new Error(`model requested unsupported tool: ${call.name === "" ? "unknown" : call.name}`)
