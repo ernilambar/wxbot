@@ -60,3 +60,10 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/wxbot-darwin-arm64 dist/checksums.txt NOTICES.md --notes-file "$RUNNER_TEMP/release-notes.md"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Bump Homebrew tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          gh workflow run bump.yml --repo ernilambar/homebrew-tap \
+            -f formula=wxbot -f version="${GITHUB_REF_NAME#v}"
