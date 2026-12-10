@@ -1,7 +1,8 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.3.3 - 2026-12-10
 - Fixed: Send the OpenCode session header so status and chat requests are routed
+- Fixed: Let wxbot status pass when the backend has no models endpoint
 
 ## 0.3.2 - 2026-12-07
 - Changed: Show a tool pill while weather loads, tint forecast sparklines and rebalance temperature colors
