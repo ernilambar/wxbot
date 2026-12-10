@@ -49,6 +49,18 @@ interface Opened {
     cleanup: () => void
 }
 
+/** HTTP failure that keeps the status code, so callers can tell a missing
+ *  endpoint (404/405) or a forbidden one (403) from an auth or server error. */
+export class BackendError extends Error {
+    readonly status: number
+
+    constructor(status: number, detail: string) {
+        const suffix = detail === "" ? "" : `: ${detail.slice(0, 300)}`
+        super(`backend returned HTTP ${status}${suffix}`)
+        this.status = status
+    }
+}
+
 function sleep(ms: number): Promise<void> {
     const { promise, resolve } = Promise.withResolvers<void>()
     setTimeout(resolve, ms)
@@ -243,9 +255,7 @@ export class OpenAIClient {
                 attempt++
                 continue
             }
-            const detail = await response.text()
-            const suffix = detail === "" ? "" : `: ${detail.slice(0, 300)}`
-            throw new Error(`backend returned HTTP ${response.status}${suffix}`)
+            throw new BackendError(response.status, await response.text())
         }
     }
 

@@ -3,7 +3,7 @@ import { createServer } from "node:http"
 import type { AddressInfo } from "node:net"
 import { test } from "node:test"
 
-import { OpenAIClient, readSSE } from "../src/openai.ts"
+import { BackendError, OpenAIClient, readSSE } from "../src/openai.ts"
 
 function streamOf(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
     return new ReadableStream({
@@ -131,6 +131,18 @@ test("client leaves other providers alone", async () => {
     await client.listModels()
 
     assert.equal(header, null)
+})
+
+test("client preserves the HTTP status of a failed request", async () => {
+    const fetcher = (async () => new Response("no such endpoint", { status: 404 })) as typeof fetch
+    const client = new OpenAIClient({ baseURL: "http://127.0.0.1:1/v1", apiKey: "test", maxRetries: 0, fetcher })
+    const error = await client.listModels().then(
+        () => null,
+        (reason: unknown) => reason,
+    )
+    assert.ok(error instanceof BackendError)
+    assert.equal(error.status, 404)
+    assert.match(error.message, /HTTP 404: no such endpoint/)
 })
 
 test("client reports a request timeout", async () => {

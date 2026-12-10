@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { EnvAPIKey, EnvBaseURL, EnvModel, SourceDefault, type Settings } from "../src/config.ts"
+import { BackendError } from "../src/openai.ts"
 import { Metric } from "../src/units.ts"
 import {
     maskAPIKey,
@@ -138,6 +139,23 @@ test("probe unreachable skips dependent checks", async () => {
     assert.equal(checks.generation, undefined)
 })
 
+test("probe skips the model check when listing is unsupported", async () => {
+    for (const status of [403, 404, 405]) {
+        const checks = await probe(new FakeBackend({ listError: new BackendError(status, "") }), "qwen3")
+        assert.equal(checks.server?.ok, true, `status ${status}`)
+        assert.equal(checks.model, undefined, `status ${status}`)
+        assert.equal(checks.generation?.ok, true, `status ${status}`)
+    }
+})
+
+test("probe still fails on auth and server listing errors", async () => {
+    for (const error of [new BackendError(401, "invalid key"), new BackendError(500, "boom"), new Error("down")]) {
+        const checks = await probe(new FakeBackend({ listError: error }), "qwen3")
+        assert.equal(checks.server?.ok, false, error.message)
+        assert.equal(checks.generation, undefined, error.message)
+    }
+})
+
 test("probe missing model still generates", async () => {
     const checks = await probe(new FakeBackend({ models: ["other"] }), "qwen3")
     assert.equal(checks.model?.ok, false)
@@ -163,6 +181,29 @@ test("run missing config", async () => {
     assert.match(output.text, /Missing configuration: set /)
     assert.match(output.text, /WXBOT_AI_BASE_URL/)
     assert.match(output.text, /\/tmp\/wxbot\/config\.toml \(not found\)/)
+})
+
+test("run passes without a model listing when generation works", async () => {
+    const output = new BufferOutput()
+    const code = await runStatus(
+        settings(env, true),
+        output,
+        () => new FakeBackend({ listError: new BackendError(404, "not found") }),
+    )
+    assert.equal(code, 0)
+    assert.match(output.text, /– Model available skipped/)
+    assert.match(output.text, /✓ Generation works/)
+})
+
+test("run fails without a model listing when generation fails", async () => {
+    const output = new BufferOutput()
+    const code = await runStatus(
+        settings(env, true),
+        output,
+        () => new FakeBackend({ listError: new BackendError(404, ""), chatError: new Error("nope") }),
+    )
+    assert.equal(code, 1)
+    assert.match(output.text, /✗ Generation works/)
 })
 
 test("run healthy and failing", async () => {

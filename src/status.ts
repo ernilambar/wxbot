@@ -3,7 +3,7 @@
 import { paint } from "./ansi.ts"
 import { EnvAPIKey, EnvBaseURL, EnvModel, type Settings } from "./config.ts"
 import { isLocalBackend } from "./llm.ts"
-import { OpenAIClient } from "./openai.ts"
+import { BackendError, OpenAIClient } from "./openai.ts"
 
 const CONFIG_LABEL_WIDTH = 11
 const CHECK_LABEL_WIDTH = 24
@@ -51,21 +51,35 @@ export class ClientBackend implements Backend {
     }
 }
 
+// Providers without a model-listing endpoint (or that hide it) still serve
+// chat completions, so those statuses only skip the model check.
+function listingUnsupported(error: unknown): boolean {
+    return (
+        error instanceof BackendError &&
+        (error.status === 403 || error.status === 404 || error.status === 405)
+    )
+}
+
 export async function probe(backend: Backend, model: string): Promise<Checks> {
     const checks: Checks = {}
 
     const start = Date.now()
-    let ids: string[]
+    let ids: string[] | null
     try {
         ids = await backend.listModels()
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        checks.server = { ok: false, error: message }
-        return checks
+        if (!listingUnsupported(error)) {
+            const message = error instanceof Error ? error.message : String(error)
+            checks.server = { ok: false, error: message }
+            return checks
+        }
+        ids = null
     }
     checks.server = { ok: true, ms: Date.now() - start }
 
-    checks.model = ids.includes(model) ? { ok: true } : { ok: false, error: "not listed by the server" }
+    if (ids !== null) {
+        checks.model = ids.includes(model) ? { ok: true } : { ok: false, error: "not listed by the server" }
+    }
 
     const generationStart = Date.now()
     try {
@@ -172,7 +186,7 @@ export async function runStatus(
     const checks = await probe(backend, values[EnvModel])
     output.write(`${renderStatus(values, settings.sources, configFile, checks, color)}\n`)
 
-    if (checks.server?.ok !== true || checks.model?.ok !== true || checks.generation?.ok !== true) {
+    if (checks.server?.ok !== true || checks.model?.ok === false || checks.generation?.ok !== true) {
         return 1
     }
     return 0
