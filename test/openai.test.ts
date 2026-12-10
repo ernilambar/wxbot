@@ -96,6 +96,43 @@ test("client reports the cause of a failed connection", async () => {
     await assert.rejects(client.listModels(), { message: "fetch failed: connect ECONNREFUSED 127.0.0.1:1" })
 })
 
+test("client sends one stable OpenCode session header per conversation", async () => {
+    const seen: (string | null)[] = []
+    const fetcher = (async (_url: string, init: RequestInit) => {
+        seen.push(new Headers(init.headers).get("x-opencode-session"))
+        return new Response(JSON.stringify({ data: [] }), { status: 200 })
+    }) as typeof fetch
+    const client = new OpenAIClient({
+        baseURL: "https://opencode.ai/zen/go/v1",
+        apiKey: "test",
+        sessionId: "wxbot-session",
+        fetcher,
+    })
+
+    await client.listModels()
+    await client.listModels()
+
+    assert.deepEqual(seen, ["wxbot-session", "wxbot-session"])
+})
+
+test("client leaves other providers alone", async () => {
+    let header: string | null = "unset"
+    const fetcher = (async (_url: string, init: RequestInit) => {
+        header = new Headers(init.headers).get("x-opencode-session")
+        return new Response(JSON.stringify({ data: [] }), { status: 200 })
+    }) as typeof fetch
+    const client = new OpenAIClient({
+        baseURL: "https://api.groq.com/openai/v1",
+        apiKey: "test",
+        sessionId: "wxbot-session",
+        fetcher,
+    })
+
+    await client.listModels()
+
+    assert.equal(header, null)
+})
+
 test("client reports a request timeout", async () => {
     const fetcher = ((_url: string, init: RequestInit) =>
         new Promise((_resolve, reject) => {
