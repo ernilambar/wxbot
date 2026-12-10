@@ -20,8 +20,21 @@ brew trust ernilambar/tap
 brew install ernilambar/tap/wxbot
 ```
 
-Upgrade with `brew upgrade wxbot`. For a prebuilt binary or a source build, see
-[docs/install.md](docs/install.md).
+Upgrade with `brew upgrade wxbot`. Other options:
+
+### Prebuilt binary
+
+```bash
+curl -fL -o wxbot https://github.com/ernilambar/wxbot/releases/latest/download/wxbot-darwin-arm64
+sudo xattr -d com.apple.quarantine wxbot 2>/dev/null || true
+chmod +x wxbot
+sudo mv wxbot /usr/local/bin/
+wxbot --version
+```
+
+Each release also lists `checksums.txt` (SHA-256) and `NOTICES.md`.
+
+To build the binary yourself, see [Build from source](CONTRIBUTING.md#build-from-source).
 
 ## Configure
 

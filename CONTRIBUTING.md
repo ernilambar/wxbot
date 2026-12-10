@@ -12,6 +12,16 @@ cd wxbot
 npm ci
 ```
 
+## Build from source
+
+```sh
+git clone https://github.com/ernilambar/wxbot.git && cd wxbot
+npm ci
+npm run build    # native binary at dist/wxbot
+```
+
+The binary is standalone; Node.js is needed only to build it.
+
 ## Commands
 
 | Task      | Command             |
