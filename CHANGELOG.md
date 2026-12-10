@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Fixed: Send the OpenCode session header so status and chat requests are routed
+
 ## 0.3.2 - 2026-12-07
 - Changed: Show a tool pill while weather loads, tint forecast sparklines and rebalance temperature colors
 

@@ -1,6 +1,9 @@
 // Implements the small OpenAI-compatible client wxbot needs:
 // streamed chat completions, non-streamed completion, and model listing.
+import { randomUUID } from "node:crypto"
+
 import { EnvBaseURL } from "./config.ts"
+import { providerHeaders } from "./headers.ts"
 import { apiKeyFor, maxRetries, timeoutMS } from "./llm.ts"
 
 export interface ToolCall {
@@ -37,6 +40,8 @@ export interface OpenAIClientOptions {
     timeoutMS?: number
     maxRetries?: number
     fetcher?: typeof fetch
+    /** Stable per-conversation id for providers that route by session. */
+    sessionId?: string
 }
 
 interface Opened {
@@ -173,6 +178,7 @@ export class OpenAIClient {
     private readonly timeout: number
     private readonly retries: number
     private readonly fetcher: typeof fetch
+    private readonly provider: Record<string, string>
 
     constructor(options: OpenAIClientOptions) {
         this.baseURL = options.baseURL.replace(/\/+$/, "")
@@ -180,6 +186,7 @@ export class OpenAIClient {
         this.timeout = options.timeoutMS ?? 30000
         this.retries = options.maxRetries ?? 2
         this.fetcher = options.fetcher ?? fetch
+        this.provider = providerHeaders(this.baseURL, options.sessionId ?? randomUUID())
     }
 
     static fromValues(values: Record<string, string>): OpenAIClient {
@@ -195,6 +202,7 @@ export class OpenAIClient {
         return {
             "content-type": "application/json",
             authorization: `Bearer ${this.apiKey}`,
+            ...this.provider,
         }
     }
 
