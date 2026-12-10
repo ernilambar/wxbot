@@ -6,7 +6,7 @@
   <a href="https://github.com/ernilambar/wxbot/releases/latest"><img src="https://img.shields.io/github/v/release/ernilambar/wxbot?style=flat&logo=github&label=release&color=007ec6" alt="Latest release"></a>
   <a href="https://github.com/ernilambar/wxbot/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ernilambar/wxbot/ci.yml?branch=main&style=flat&logo=github&label=CI" alt="CI"></a>
   <a href="#install"><img src="https://img.shields.io/badge/macOS%2015%2B-Apple%20Silicon-007ec6?style=flat&logo=apple" alt="macOS 15 or later, Apple Silicon"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ernilambar/wxbot?style=flat&label=License&color=007ec6" alt="License"></a>
 </p>
 
 ## Features
