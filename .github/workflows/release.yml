@@ -25,7 +25,7 @@ jobs:
         run: npm ci
 
       - name: Check changelog matches the tag
-        run: npx --yes @nilambar/flatlog validate "${GITHUB_REF_NAME#v}"
+        run: npx --yes @nilambar/flatlog@3.0.0 validate "${GITHUB_REF_NAME#v}"
 
       - name: Test
         run: npm test
@@ -46,7 +46,7 @@ jobs:
       - name: Publish release
         run: |
           version="${GITHUB_REF_NAME#v}"
-          notes="$(npx --yes @nilambar/flatlog@2.1.0 get-release-notes "$version")"
+          notes="$(npx --yes @nilambar/flatlog@3.0.0 get-release-notes "$version")"
           [ -n "$notes" ] || { echo "no notes for $version" >&2; exit 1; }
           # latest-release skips prereleases and drafts; wrong for backports.
           previous="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
