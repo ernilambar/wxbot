@@ -7,7 +7,7 @@ import { AppView, type AppHandle } from "./app.ts"
 import { parse, type Args } from "./args.ts"
 import { Assistant } from "./assistant.ts"
 import { AssistantChat } from "./chat.ts"
-import { environment, resolve, EnvModel, type Settings } from "./config.ts"
+import { environment, resolve, warnings, EnvModel, type Settings } from "./config.ts"
 import { usageText } from "./help.ts"
 import { validate } from "./llm.ts"
 import { OpenAIClient } from "./openai.ts"
@@ -51,6 +51,12 @@ function readlineInput(rl: Interface): LinesInput {
     }
 }
 
+function warn(settings: Settings, streams: Streams): void {
+    for (const message of warnings(settings)) {
+        streams.error.write(`Warning: ${message}\n`)
+    }
+}
+
 function report(error: unknown, streams: Streams): void {
     const message = error instanceof Error ? error.message : String(error)
     streams.error.write(`Error: ${message}\n`)
@@ -78,6 +84,7 @@ export async function run(argv: string[], streams: Streams): Promise<number> {
             report(error, streams)
             return 1
         }
+        warn(settings, streams)
         return runStatus(settings, output, undefined, colorOut)
     }
 
@@ -97,8 +104,9 @@ export async function run(argv: string[], streams: Streams): Promise<number> {
         return 1
     }
 
+    warn(settings, streams)
     try {
-        validate(settings.values)
+        validate(settings.values, settings.apiKeyEnv)
     } catch (error) {
         report(error, streams)
         return 1

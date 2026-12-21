@@ -61,6 +61,18 @@ default = "metric"          # or "imperial"
 `WXBOT_AI_BASE_URL`, `WXBOT_AI_API_KEY` and `WXBOT_AI_MODEL` override the file;
 CLI flags override both.
 
+To keep the key out of the file, name the environment variable that holds it
+instead of `api_key` (setting both is an error):
+
+```toml
+[ai]
+base_url    = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"
+model       = "openai/gpt-oss-120b"
+```
+
+`WXBOT_AI_API_KEY` still overrides it. `wxbot status` shows where the key came from.
+
 ## Usage
 
 ```sh

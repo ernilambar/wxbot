@@ -39,23 +39,29 @@ export function maxRetries(values: Record<string, string>): number {
     return parsed >= 0 ? parsed : DefaultMaxRetries
 }
 
-export function missing(values: Record<string, string>): string[] {
+// apiKeyEnv is the variable named by api_key_env: when set, a missing key is
+// reported under that name instead of WXBOT_AI_API_KEY.
+export function missing(values: Record<string, string>, apiKeyEnv = ""): string[] {
     const required = [EnvBaseURL, EnvModel]
     if (!isLocalBackend(values[EnvBaseURL] ?? "")) {
         required.push(EnvAPIKey)
     }
-    return required.filter((name) => (values[name] ?? "") === "")
+    return required
+        .filter((name) => (values[name] ?? "") === "")
+        .map((name) => (name === EnvAPIKey && apiKeyEnv !== "" ? apiKeyEnv : name))
 }
 
-export function validate(values: Record<string, string>): void {
-    const missingKeys = missing(values)
+export function validate(values: Record<string, string>, apiKeyEnv = ""): void {
+    const missingKeys = missing(values, apiKeyEnv)
     if (missingKeys.length === 0) return
     throw new Error(
         `missing required configuration: ${missingKeys.join(", ")}.\n` +
             "Add them to ~/.config/wxbot/config.toml (or $WXBOT_CONFIG):\n" +
             "  [ai]\n" +
             '  base_url = "http://localhost:11434/v1"\n' +
-            '  api_key  = "your-api-key" # optional for local backends\n' +
+            (apiKeyEnv !== ""
+                ? `  api_key_env = "${apiKeyEnv}" # export ${apiKeyEnv} with your key\n`
+                : '  api_key  = "your-api-key" # optional for local backends\n') +
             '  model    = "qwen3"\n' +
             "Or override for one run with environment variables:\n" +
             "  WXBOT_AI_BASE_URL=\"http://localhost:11434/v1\" \\\n" +

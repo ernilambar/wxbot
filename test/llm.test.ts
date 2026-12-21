@@ -95,3 +95,18 @@ test("positive int fallback", () => {
 test("zero retries disables retries", () => {
     assert.equal(maxRetries({ [EnvMaxRetries]: "0" }), 0)
 })
+
+test("missing key is reported under the api_key_env variable", () => {
+    const values = { [EnvBaseURL]: "https://api.example.com/v1", [EnvModel]: "qwen3" }
+    assert.deepEqual(missing(values, "OPENROUTER_API_KEY"), ["OPENROUTER_API_KEY"])
+    assert.throws(
+        () => validate(values, "OPENROUTER_API_KEY"),
+        (error: unknown) => {
+            assert.ok(error instanceof Error)
+            assert.match(error.message, /missing required configuration: OPENROUTER_API_KEY\./)
+            assert.match(error.message, /api_key_env = "OPENROUTER_API_KEY"/)
+            assert.doesNotMatch(error.message, /api_key\s+= "your-api-key"/)
+            return true
+        },
+    )
+})

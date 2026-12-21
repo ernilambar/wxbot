@@ -27,6 +27,7 @@ export type Env = Record<string, string | undefined>
 export interface AISettings {
     base_url: string
     api_key: string
+    api_key_env: string
     model: string
     timeout_ms: number | null
     max_retries: number | null
@@ -42,9 +43,13 @@ export interface Settings {
     loaded: boolean
     values: Record<string, string>
     sources: Record<string, string>
+    /** Variable named by `api_key_env`, or "" when the file sets none. */
+    apiKeyEnv: string
     units: Units
     unitsSource: Source
 }
+
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 function stringField(table: TomlTable, key: string): string {
     const value = table[key]
@@ -99,10 +104,20 @@ export function load(path: string): ConfigFile | null {
             ? (unitsValue as TomlTable)
             : {}
 
+    const apiKey = stringField(ai, "api_key")
+    const apiKeyEnv = stringField(ai, "api_key_env")
+    if (apiKey !== "" && apiKeyEnv !== "") {
+        throw new Error(`invalid config in ${path}: set api_key or api_key_env, not both`)
+    }
+    if (apiKeyEnv !== "" && !ENV_NAME.test(apiKeyEnv)) {
+        throw new Error(`invalid config in ${path}: api_key_env "${apiKeyEnv}" is not a variable name`)
+    }
+
     return {
         ai: {
             base_url: stringField(ai, "base_url"),
-            api_key: stringField(ai, "api_key"),
+            api_key: apiKey,
+            api_key_env: apiKeyEnv,
             model: stringField(ai, "model"),
             timeout_ms: intField(ai, "timeout_ms", path),
             max_retries: intField(ai, "max_retries", path),
@@ -133,6 +148,7 @@ export function resolve(env: Env, file = "", unitsFlag = ""): Settings {
     const configFile = file || configPath(env)
     const cfg = load(configFile)
     const fromFile = fileValues(cfg)
+    const apiKeyEnv = cfg?.ai.api_key_env ?? ""
 
     const values: Record<string, string> = {}
     const sources: Record<string, string> = {}
@@ -141,6 +157,12 @@ export function resolve(env: Env, file = "", unitsFlag = ""): Settings {
         if (fromEnv !== undefined && fromEnv !== "") {
             values[key] = fromEnv
             sources[key] = SourceEnv
+        } else if (key === EnvAPIKey && apiKeyEnv !== "") {
+            const referenced = env[apiKeyEnv] ?? ""
+            if (referenced !== "") {
+                values[key] = referenced
+            }
+            sources[key] = `env ${apiKeyEnv}`
         } else if (fromFile[key] !== undefined) {
             values[key] = fromFile[key]
             sources[key] = SourceFile
@@ -165,9 +187,16 @@ export function resolve(env: Env, file = "", unitsFlag = ""): Settings {
         loaded: cfg !== null,
         values,
         sources,
+        apiKeyEnv,
         units,
         unitsSource,
     }
+}
+
+/** Problems worth reporting on every run, without failing it. */
+export function warnings(settings: Settings): string[] {
+    if (settings.apiKeyEnv === "" || (settings.values[EnvAPIKey] ?? "") !== "") return []
+    return [`${settings.apiKeyEnv} is not set; export it or change api_key_env in ${settings.file}`]
 }
 
 export function environment(): Env {

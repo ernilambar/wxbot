@@ -17,6 +17,7 @@ import {
     configPath,
     load,
     resolve,
+    warnings,
 } from "../src/config.ts"
 import { Imperial, Metric } from "../src/units.ts"
 
@@ -138,5 +139,85 @@ test("units flag overrides invalid default", () => {
         assert.equal(settings.unitsSource, SourceFlag)
     } finally {
         rmSync(dirname(bad), { recursive: true, force: true })
+    }
+})
+
+const keyEnvSample = `
+[ai]
+base_url = "https://api.example.com/v1"
+api_key_env = "PROVIDER_KEY"
+model = "file-model"
+`
+
+test("api_key_env reads the named variable", () => {
+    const file = writeTemp(keyEnvSample)
+    try {
+        const settings = resolve({ PROVIDER_KEY: "provider-secret" }, file, "")
+        assert.equal(settings.values[EnvAPIKey], "provider-secret")
+        assert.equal(settings.sources[EnvAPIKey], "env PROVIDER_KEY")
+        assert.equal(settings.apiKeyEnv, "PROVIDER_KEY")
+        assert.deepEqual(warnings(settings), [])
+    } finally {
+        rmSync(dirname(file), { recursive: true, force: true })
+    }
+})
+
+test("api_key_env with an empty variable warns", () => {
+    const file = writeTemp(keyEnvSample)
+    try {
+        for (const env of [{}, { PROVIDER_KEY: "" }]) {
+            const settings = resolve(env, file, "")
+            assert.equal(settings.values[EnvAPIKey], undefined)
+            assert.equal(settings.sources[EnvAPIKey], "env PROVIDER_KEY")
+            assert.deepEqual(warnings(settings), [
+                `PROVIDER_KEY is not set; export it or change api_key_env in ${file}`,
+            ])
+        }
+    } finally {
+        rmSync(dirname(file), { recursive: true, force: true })
+    }
+})
+
+test("WXBOT_AI_API_KEY overrides api_key_env", () => {
+    const file = writeTemp(keyEnvSample)
+    try {
+        const both = resolve({ [EnvAPIKey]: "override", PROVIDER_KEY: "provider-secret" }, file, "")
+        assert.equal(both.values[EnvAPIKey], "override")
+        assert.equal(both.sources[EnvAPIKey], SourceEnv)
+
+        const overrideOnly = resolve({ [EnvAPIKey]: "override" }, file, "")
+        assert.equal(overrideOnly.values[EnvAPIKey], "override")
+        assert.deepEqual(warnings(overrideOnly), [])
+    } finally {
+        rmSync(dirname(file), { recursive: true, force: true })
+    }
+})
+
+test("api_key and api_key_env together are rejected", () => {
+    const bad = writeTemp('[ai]\napi_key = "inline"\napi_key_env = "PROVIDER_KEY"\n')
+    try {
+        assert.throws(() => resolve({ PROVIDER_KEY: "x" }, bad, ""), /set api_key or api_key_env, not both/)
+    } finally {
+        rmSync(dirname(bad), { recursive: true, force: true })
+    }
+})
+
+test("invalid api_key_env name is rejected", () => {
+    for (const name of ["$PROVIDER_KEY", "PROVIDER KEY", " PROVIDER_KEY", "1KEY"]) {
+        const bad = writeTemp(`[ai]\napi_key_env = "${name}"\n`)
+        try {
+            assert.throws(() => load(bad), /api_key_env ".*" is not a variable name/)
+        } finally {
+            rmSync(dirname(bad), { recursive: true, force: true })
+        }
+    }
+})
+
+test("inline api_key needs no warning", () => {
+    const file = writeTemp(sample)
+    try {
+        assert.deepEqual(warnings(resolve({}, file, "")), [])
+    } finally {
+        rmSync(dirname(file), { recursive: true, force: true })
     }
 })

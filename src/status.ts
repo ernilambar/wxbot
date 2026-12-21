@@ -2,7 +2,7 @@
 // backend probe.
 import { paint } from "./ansi.ts"
 import { EnvAPIKey, EnvBaseURL, EnvModel, type Settings } from "./config.ts"
-import { isLocalBackend } from "./llm.ts"
+import { isLocalBackend, missing as missingKeys } from "./llm.ts"
 import { BackendError, OpenAIClient } from "./openai.ts"
 
 const CONFIG_LABEL_WIDTH = 11
@@ -166,11 +166,7 @@ export async function runStatus(
     color = false,
 ): Promise<number> {
     const values = settings.values
-    const needsKey = !isLocalBackend(values[EnvBaseURL] ?? "")
-    const missing: string[] = []
-    if ((values[EnvBaseURL] ?? "") === "") missing.push(EnvBaseURL)
-    if ((values[EnvModel] ?? "") === "") missing.push(EnvModel)
-    if (needsKey && (values[EnvAPIKey] ?? "") === "") missing.push(EnvAPIKey)
+    const missing = missingKeys(values, settings.apiKeyEnv)
 
     const found = settings.loaded ? paint("(found)", { dim: true }, color) : paint("(not found)", { dim: true }, color)
     const configFile = `${settings.file} ${found}`

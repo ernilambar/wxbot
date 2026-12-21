@@ -55,6 +55,7 @@ function settings(values: Record<string, string>, loaded = false): Settings {
         loaded,
         values,
         sources: {},
+        apiKeyEnv: "",
         units: Metric,
         unitsSource: SourceDefault,
     }
@@ -225,4 +226,20 @@ test("run healthy and failing", async () => {
         () => new FakeBackend({ listError: new Error("down") }),
     )
     assert.equal(failing, 1)
+})
+
+test("run missing key names the api_key_env variable", async () => {
+    const output = new BufferOutput()
+    const values = { [EnvBaseURL]: env[EnvBaseURL], [EnvModel]: env[EnvModel] }
+    const code = await runStatus(
+        { ...settings(values), apiKeyEnv: "GROQ_API_KEY", sources: { [EnvAPIKey]: "env GROQ_API_KEY" } },
+        output,
+        () => {
+            assert.fail("backend must not be created")
+        },
+    )
+    assert.equal(code, 1)
+    assert.match(output.text, /API key\s+not set \(env GROQ_API_KEY\)/)
+    assert.match(output.text, /Missing configuration: set GROQ_API_KEY\./)
+    assert.doesNotMatch(output.text, /set WXBOT_AI_API_KEY/)
 })
