@@ -1,5 +1,8 @@
 # Changelog
 
+## X.X.X - YYYY-MM-DD
+- Changed: Missing-config error now points to config.toml first, with env vars shown as per-run overrides
+
 ## 0.3.3 - 2026-12-10
 - Fixed: Send the OpenCode session header so status and chat requests are routed
 - Fixed: Let wxbot status pass when the backend has no models endpoint

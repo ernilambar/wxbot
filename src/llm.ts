@@ -52,10 +52,15 @@ export function validate(values: Record<string, string>): void {
     if (missingKeys.length === 0) return
     throw new Error(
         `missing required configuration: ${missingKeys.join(", ")}.\n` +
-            "Set them as environment variables or in ~/.config/wxbot/config.toml, e.g.:\n" +
-            '  export WXBOT_AI_BASE_URL="http://localhost:11434/v1"\n' +
-            '  export WXBOT_AI_API_KEY="your-api-key"\n' +
-            '  export WXBOT_AI_MODEL="qwen3"',
+            "Add them to ~/.config/wxbot/config.toml (or $WXBOT_CONFIG):\n" +
+            "  [ai]\n" +
+            '  base_url = "http://localhost:11434/v1"\n' +
+            '  api_key  = "your-api-key" # optional for local backends\n' +
+            '  model    = "qwen3"\n' +
+            "Or override for one run with environment variables:\n" +
+            "  WXBOT_AI_BASE_URL=\"http://localhost:11434/v1\" \\\n" +
+            "  WXBOT_AI_API_KEY=\"your-api-key\" \\\n" +
+            "  WXBOT_AI_MODEL=\"qwen3\" wxbot",
     )
 }
 

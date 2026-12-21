@@ -37,6 +37,19 @@ test("remote backend requires API key", () => {
     )
 })
 
+test("missing config hint prefers the config file", () => {
+    assert.throws(
+        () => validate({}),
+        (error: unknown) => {
+            assert.ok(error instanceof Error)
+            assert.match(error.message, /config\.toml/)
+            assert.match(error.message, /api_key\s*=/)
+            assert.ok(error.message.indexOf("config.toml") < error.message.indexOf("environment variables"))
+            return true
+        },
+    )
+})
+
 test("nothing configured reports base URL", () => {
     assert.throws(
         () => validate({}),
