@@ -1,6 +1,6 @@
 # Changelog
 
-## X.X.X - YYYY-MM-DD
+## 0.3.4 - 2026-12-21
 - Added: Config key api_key_env to read the API key from a named environment variable
 - Changed: Missing-config error now points to config.toml first, with env vars shown as per-run overrides
 
