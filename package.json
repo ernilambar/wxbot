@@ -13,14 +13,14 @@
   },
   "dependencies": {
     "smol-toml": "1.9.1",
-    "tui": "0.2.0"
+    "tui": "0.5.3"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
-    "scriptc": "0.5.0",
+    "scriptc": "0.6.0",
     "typescript": "5.9.3"
   },
   "allowScripts": {
-    "scriptc@0.5.0": true
+    "scriptc@0.6.0": true
   }
 }

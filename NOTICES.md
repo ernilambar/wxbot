@@ -1,12 +1,12 @@
 # Notices
 
 The wxbot binary includes the third-party software below. The scriptc runtime
-(scriptc 0.5.0) is linked into the executable by `scriptc build`.
+(scriptc 0.6.0) is linked into the executable by `scriptc build`.
 
 ## Apache License 2.0
 
-- tui 0.2.0 — Copyright 2026 Vercel, Inc.
-- scriptc runtime 0.5.0
+- tui 0.5.3 — Copyright 2026 Vercel, Inc.
+- scriptc runtime 0.6.0
 - Mbed TLS — used under Apache-2.0 (dual-licensed Apache-2.0 OR GPL-2.0-or-later)
 - mlkem-native — used under Apache-2.0 (Apache-2.0 OR ISC OR MIT)
 
