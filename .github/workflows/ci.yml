@@ -51,9 +51,13 @@ jobs:
       - name: Test
         run: npm test
 
-  # scriptc packs are per target; coverage and the native build run on the
-  # release target (macOS, Apple Silicon) only.
+      - name: Static coverage
+        run: npm run coverage
+
+  # The native build needs the release target (macOS, Apple Silicon). macOS
+  # runners can queue for minutes, so pull requests skip it.
   native:
+    if: github.event_name == 'push'
     runs-on: macos-15
 
     steps:
@@ -68,9 +72,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Static coverage
-        run: npm run coverage
 
       - name: Native build
         run: npm run build
