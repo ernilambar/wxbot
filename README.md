@@ -90,10 +90,6 @@ lists the commands: ↑/↓ picks one and Enter runs it. Ctrl+C cancels a reply 
 exits when idle; Ctrl+P/Ctrl+N recall earlier prompts. Add a region after a
 comma to pick among same-named places: `weather in Paris, Texas`.
 
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ## License
 
 [MIT](LICENSE) © [Nilambar Sharma](https://www.nilambar.net). Bundled third-party
