@@ -71,7 +71,7 @@ Check your backend setup at any time with `npm run dev -- status`.
 
 - Keep commits focused, with a plain imperative subject (e.g. `Add status command`). No conventional-commit prefixes.
 - Describe what changed and why in the pull request; link related issues.
-- Add a changelog entry for user-visible changes with `npx @nilambar/flatlog bullet "Added: ..."`.
+- Add a changelog entry for user-visible changes with `npx --yes @nilambar/flatlog@3.3.0 bullet "Added: ..."`.
 
 ## License
 

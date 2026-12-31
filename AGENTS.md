@@ -23,8 +23,8 @@ export WXBOT_AI_MODEL="qwen3"
 | Test | `npm test` |
 | Typecheck | `npm run typecheck` |
 | Coverage | `npm run coverage` |
-| Changelog | `npx @nilambar/flatlog bullet "<Prefix: text>"` |
-| Changelog validate | `npx @nilambar/flatlog validate` |
+| Changelog | `npx --yes @nilambar/flatlog@3.3.0 bullet "<Prefix: text>"` |
+| Changelog validate | `npx --yes @nilambar/flatlog@3.3.0 validate` |
 | Run | `npm run dev` |
 
 ## Conventions
@@ -32,11 +32,11 @@ export WXBOT_AI_MODEL="qwen3"
 - **Version** — injected at build time: `--define='process.env.WXBOT_VERSION="0.3.0"'`; the default is `dev`.
 - **Platforms** — macOS 15+ on Apple Silicon only; releases are built by `scriptc` in `.github/workflows/release.yml`.
 - **Native runtime** — no `Intl`/ICU; validate `unknown` JSON before casting; `npm run coverage` must stay clean.
-- **Changelog** — `CHANGELOG.md` is managed by `@nilambar/flatlog`, never edited by hand: add entries with `npx @nilambar/flatlog bullet "Added: ..."` (prefixes: `Added:`, `Changed:`, `Fixed:`), keep unreleased work under the `X.X.X - YYYY-MM-DD` header, and promote it with `npx @nilambar/flatlog release <version>`.
+- **Changelog** — `CHANGELOG.md` is managed by `@nilambar/flatlog`, never edited by hand: add entries with `npx --yes @nilambar/flatlog@3.3.0 bullet "Added: ..."` (prefixes: `Added:`, `Changed:`, `Fixed:`), keep unreleased work under the `X.X.X - YYYY-MM-DD` header, and promote it with `npx --yes @nilambar/flatlog@3.3.0 release <version>`.
 - **Notices** — `NOTICES.md` lists the licenses bundled into the binary; update it by hand when `tui`, `smol-toml` or `scriptc` versions change.
 
 ## Quality gate
 Run these in order — all must exit 0 before declaring a task complete:
 ```bash
-npm ci && npm run typecheck && npm test && npm run coverage && npm run build && npx @nilambar/flatlog validate
+npm ci && npm run typecheck && npm test && npm run coverage && npm run build && npx --yes @nilambar/flatlog@3.3.0 validate
 ```
